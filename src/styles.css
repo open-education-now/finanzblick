@@ -558,6 +558,10 @@ td:last-child { color: var(--text); }
 .einstieg-inhalt { width: 100%; max-width: 520px; margin: 0 auto; padding: 24px 24px calc(var(--fuss-abstand) + 32px); }
 .einstieg-inhalt > .text-knopf { width: 100%; margin-top: 12px; }
 .monatsfeld .zeitwahl { margin: 0; background: var(--flaeche); border: 1px solid var(--rand); border-radius: 12px; }
+/* Kategorien wählen */
+.auswahl-gruppe { background: var(--flaeche); border-radius: var(--rund); padding: 14px 16px 16px; }
+.auswahl-gruppe h2 { font-size: 16px; font-weight: 650; margin-bottom: 10px; }
+.auswahl-gruppe .chips + .feld { margin-top: 14px; }
 .fix-zeile { background: var(--flaeche); border-radius: var(--rund); padding: 10px 14px; }
 .fix-haupt { display: flex; align-items: center; gap: 12px; }
 .fix-haupt label { flex: 1; min-width: 0; font-weight: 600; }

@@ -200,23 +200,23 @@ test('Suche und Kategoriefilter in den Ausgaben', async ({ page }) => {
 });
 
 test('Kategorien: anlegen, sortieren, archivieren statt löschen', async ({ page }) => {
-  await setup(page);
-  await addExpense(page, '20', 'Wimpern');
+  await setup(page, { categories: ['Kosmetik'] });
+  await addExpense(page, '20', 'Kosmetik');
   await page.goto('./#/einstellungen/kategorien');
   await page.getByRole('button', { name: 'Neue Kategorie' }).click();
   await page.getByLabel('Name').fill('Garten');
   await page.getByRole('button', { name: 'Speichern' }).click();
   await page.getByRole('button', { name: 'Garten nach oben' }).click();
-  await expect(page.getByRole('main').getByRole('listitem').nth(10)).toContainText('Garten');
-  await page.getByRole('button', { name: /^Wimpern.*bearbeiten$/ }).click();
+  await expect(page.getByRole('main').getByRole('listitem').nth(8)).toContainText('Garten');
+  await page.getByRole('button', { name: /^Kosmetik.*bearbeiten$/ }).click();
   await expect(page.getByRole('button', { name: 'Löschen', exact: true })).toBeHidden();
   await page.getByRole('button', { name: 'Archivieren' }).click();
   await expect(page.getByRole('heading', { name: 'Archiviert' })).toBeVisible();
   await goTo(page, 'Übersicht');
-  await expect(page.getByRole('list', { name: 'Legende' })).toContainText('Wimpern');
+  await expect(page.getByRole('list', { name: 'Legende' })).toContainText('Kosmetik');
   await page.getByRole('button', { name: 'Neuer Eintrag' }).click();
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Garten' })).toBeVisible();
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Wimpern' })).toBeHidden();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Kosmetik' })).toBeHidden();
 });
 
 test('bleibt nach dem Neuladen erhalten', async ({ page }) => {

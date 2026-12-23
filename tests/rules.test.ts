@@ -24,10 +24,10 @@ describe('Fälligkeit', () => {
     expect(dues(fix('Auto', 1, { interval: 12, anchor: '2027-12' }), 2027)).toEqual(['2027-12-01']);
   });
   it('31. fällt auf den letzten Tag', () => {
-    expect(dues(fix('Yoga', 1, { dueDay: 31 }), 2028).slice(0, 4)).toEqual(['2028-01-31', '2028-02-29', '2028-03-31', '2028-04-30']);
+    expect(dues(fix('Sport', 1, { dueDay: 31 }), 2028).slice(0, 4)).toEqual(['2028-01-31', '2028-02-29', '2028-03-31', '2028-04-30']);
   });
   it('beachtet Start und Ende auf den Tag genau', () => {
-    const r = fix('Yoga', 1000, { start: '2027-01-20', dueDay: 15, end: '2027-04-14' });
+    const r = fix('Sport', 1000, { start: '2027-01-20', dueDay: 15, end: '2027-04-14' });
     expect(dues(r, 2027)).toEqual(['2027-02-15', '2027-03-15']);
   });
   it('nennt die nächste Fälligkeit', () => {

@@ -1,7 +1,7 @@
 import {
-  Baby, Bike, Book, Bus, Car, Coffee, Droplets, Dumbbell, Ellipsis, Eye, FileText, Flame, Flower2, Fuel,
-  Gamepad2, Gift, GraduationCap, Heart, House, type LucideIcon, Motorbike, Music, PawPrint, PiggyBank, Plane,
-  RadioTower, Scissors, Shirt, ShoppingBasket, Smartphone, Sparkles, Stethoscope, Train, Tv, Utensils, Wallet,
+  Baby, Bike, Book, Bus, Car, Coffee, CreditCard, Droplets, Dumbbell, Ellipsis, Eye, FileText, Flame, Flower2, Fuel,
+  Gamepad2, Gift, GraduationCap, Heart, House, Landmark, type LucideIcon, Motorbike, Music, PawPrint, PiggyBank, Plane,
+  RadioTower, Scissors, ShieldCheck, Shirt, ShoppingBasket, Smartphone, Sparkles, Stethoscope, Train, Tv, Utensils, Wallet,
   Wifi, Wrench, Zap,
 } from 'lucide-react';
 
@@ -17,6 +17,7 @@ export const CATEGORY_ICONS: Record<string, [LucideIcon, string]> = {
   book: [Book, 'Buch'], school: [GraduationCap, 'Bildung'], health: [Stethoscope, 'Gesundheit'],
   sport: [Dumbbell, 'Sport'], paw: [PawPrint, 'Haustier'], baby: [Baby, 'Kind'], scissors: [Scissors, 'Friseur'],
   sparkles: [Sparkles, 'Pflege'], water: [Droplets, 'Wasser'], flame: [Flame, 'Heizung'], piggy: [PiggyBank, 'Sparen'],
+  bank: [Landmark, 'Bank'], shield: [ShieldCheck, 'Versicherung'], card: [CreditCard, 'Karte'],
 };
 
 export function CategoryIcon({ icon, color, small }: { icon: string; color: string; small?: boolean }) {
@@ -26,4 +27,10 @@ export function CategoryIcon({ icon, color, small }: { icon: string; color: stri
       <Icon size={small ? 15 : 20} strokeWidth={2} />
     </span>
   );
+}
+
+/** Nur das Symbol, in der Farbe des umgebenden Textes. */
+export function Symbol({ icon }: { icon: string }) {
+  const [Icon] = CATEGORY_ICONS[icon] ?? CATEGORY_ICONS.dots!;
+  return <Icon size={18} strokeWidth={2} aria-hidden="true" />;
 }

@@ -1,10 +1,10 @@
-import { defaultCategories, defaultSettings, SALARY_ID } from '../src/domain/defaults.ts';
+import { CATALOG, createCategories, defaultSettings, SALARY_ID } from '../src/domain/defaults.ts';
 import type { AppData, Entry, Interval, Rule } from '../src/domain/types.ts';
 
 let counter = 0;
 export const uuid = () => `10000000-0000-4000-8000-${String(++counter).padStart(12, '0')}`;
 
-const categories = defaultCategories(1);
+const categories = createCategories(new Set(CATALOG.flatMap(([, list]) => list.map((t) => t.id))), [], 1);
 export const cat = (name: string): string => {
   const found = categories.find((c) => c.name === name);
   if (!found) throw new Error(name);

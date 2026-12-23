@@ -8,6 +8,8 @@ interface Options {
   salary?: string;
   fix?: Record<string, string>;
   start?: { month: number; year: number };
+  /** Zusätzlich zur Vorauswahl angetippte Kategorien. */
+  categories?: string[];
 }
 
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -25,7 +27,7 @@ export async function pickMonth(page: Page, year: number, month: number): Promis
 }
 
 /** Durchläuft den ersten Start über die Oberfläche. Gibt den Wiederherstellungscode zurück. */
-export async function setup(page: Page, { now = MARCH, salary, fix = {}, start }: Options = {}): Promise<string> {
+export async function setup(page: Page, { now = MARCH, salary, fix = {}, start, categories = ['Auto'] }: Options = {}): Promise<string> {
   await page.clock.setFixedTime(now);
   await page.goto('./');
   await page.getByLabel('Neue PIN').fill(PIN);
@@ -35,12 +37,15 @@ export async function setup(page: Page, { now = MARCH, salary, fix = {}, start }
   const blocks = await page.getByTestId('code').locator('span').allTextContents();
   await page.getByLabel('Zur Kontrolle').fill(blocks.at(-1)!);
   await page.getByRole('button', { name: 'Ich habe den Code notiert' }).click();
-  await expect(page.getByRole('heading', { name: 'Dein Gehalt' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dein Einkommen' })).toBeVisible();
   if (start) await pickMonth(page, start.year, start.month);
   if (salary) {
     await page.getByLabel('Betrag (netto)').fill(salary);
     await page.getByRole('button', { name: 'Weiter', exact: true }).click();
   } else await page.getByRole('button', { name: 'Überspringen' }).click();
+  await expect(page.getByRole('heading', { name: 'Deine Kategorien' })).toBeVisible();
+  for (const name of categories) await page.getByRole('button', { name, exact: true }).click();
+  await page.getByRole('button', { name: 'Weiter', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Deine Fixkosten' })).toBeVisible();
   for (const [name, amount] of Object.entries(fix)) await page.getByLabel(`${name}, Betrag in Euro`).fill(amount);
   await page.getByRole('button', { name: 'Fertig' }).click();

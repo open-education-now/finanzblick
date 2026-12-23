@@ -11,7 +11,7 @@
 
 ## Rechnen
 
-- **Gehalt zählt ab dem Ersten** des Monats, einen Zahltag gibt es nicht.
+- **Gehalt zählt im laufenden Monat ab dem Ersten mit,** auch vor dem Zahltag. Bis dahin ist es als „noch offen“ markiert, genau wie Fixkosten.
 - **„Ab diesem Monat“** lässt später schon geplante Beträge stehen. Kategorie, Rhythmus und Fälligkeitstag gelten auch für diese späteren Beträge.
 - **Vergangenes korrigieren** geht nur bewusst: Wer in einem früheren Monat „Ab diesem Monat“ wählt, sieht vorher eine Warnung. Auch ein geändertes Startdatum wirkt zurück, mit Hinweis.
 - **Beenden statt löschen.** Beendete Fixkosten bleiben in alten Monaten. Vollständiges Löschen ist eine eigene, bestätigte Aktion.
@@ -51,3 +51,12 @@
 - **Kategoriefarben ändern sich nicht.** Sie sind aufeinander abgestimmt und bleiben überall gleich.
 - **Das Symbol auf dem Homebildschirm bleibt grün.** Eine Web-App kann es nach der Installation nicht selbst umfärben.
 - **Keine Umwandlung der Daten nötig.** Das Farbschema ist ein zusätzliches Feld. Fehlt es, gilt der Standard.
+
+## Einrichtung für alle
+
+- **Kategorien werden ausgewählt statt vorgegeben.** Der Vorrat reicht von Miete und Baufinanzierung bis Kinder und Haustier. Vorausgewählt ist nur, was in den meisten Haushalten vorkommt.
+- **Yoga und Wimpern sind nicht mehr im Vorrat.** Dafür gibt es „Sport“ und „Kosmetik“. Wer sie schon nutzt, behält sie.
+- **Eigene Kategorien** lassen sich direkt bei der Einrichtung anlegen. Symbol und Farbe ändert man später in den Einstellungen.
+- **„Sonstiges“ ist immer dabei,** damit jede Ausgabe einen Platz findet.
+- **Farben vergibt die App nach der Auswahl,** so sind bis zu zwölf Kategorien plus „Sonstiges“ eindeutig. Danach wiederholen sie sich.
+- **„Einkommen“ statt „Gehalt“ in der Einrichtung,** weil auch Rente oder BAföG gemeint sein kann. Der Reiter heißt weiter „Gehalt“.

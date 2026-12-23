@@ -2,14 +2,15 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { APP_NAME } from '../config.ts';
 import type { Store } from '../data/store.ts';
 import { createVault, type NewVault } from '../data/vault.ts';
+import { CATALOG, createCategories, MISC, type Template } from '../domain/defaults.ts';
 import { firstDay, formatMonth, monthOf } from '../domain/dates.ts';
 import { parseAmount } from '../domain/money.ts';
 import { anchorOptions, INTERVAL_LABEL, INTERVALS } from '../domain/rules.ts';
-import type { Category, Interval, MonthStr, Rec, Rule } from '../domain/types.ts';
+import type { Category, Interval, MonthStr, Preset, Rec, Rule } from '../domain/types.ts';
 import { useApp } from '../state/app.ts';
 import { isAndroid, isIos, isStandalone, requestPersistence } from '../state/device.ts';
-import { CategoryIcon } from '../ui/icons.tsx';
-import { Field, MonthPicker, Logo } from '../ui/parts.tsx';
+import { CategoryIcon, Symbol } from '../ui/icons.tsx';
+import { Field, Logo, MonthPicker, Segmented } from '../ui/parts.tsx';
 import { newSalary } from '../ui/SalaryEditor.tsx';
 import { NewSecret, RecoveryCode, rememberSecretKind } from '../ui/Secret.tsx';
 import { InstallGuide } from './Install.tsx';
@@ -20,7 +21,7 @@ function Frame({ step, title, intro, children }: { step?: number; title: string;
   return (
     <div className="einstieg">
       <header className="einstieg-kopf">
-        {step ? <p className="kopf-label">Schritt {step} von 4</p> : <Logo />}
+        {step ? <p className="kopf-label">Schritt {step} von 5</p> : <Logo />}
         <h1>{title}</h1>
         {intro && <p>{intro}</p>}
       </header>
@@ -79,21 +80,21 @@ interface Row {
   anchor: MonthStr;
 }
 
-/** Nach dem Tresor: Gehalt und Fixkosten. Alles lässt sich überspringen. */
+/** Nach dem Tresor: Einkommen, Kategorien und Fixkosten. */
 export function SetupData() {
   const { data, store, today, month, setMonth } = useApp();
   const thisMonth = monthOf(today);
-  const [step, setStep] = useState<'gehalt' | 'fix' | 'backup'>(data.rules.some((r) => r.kind === 'gehalt') ? 'fix' : 'gehalt');
+  const [step, setStep] = useState<'gehalt' | 'kategorien' | 'fix' | 'backup'>(data.rules.some((r) => r.kind === 'gehalt') ? 'kategorien' : 'gehalt');
   const [amount, setAmount] = useState('');
   const [payday, setPayday] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [rows, setRows] = useState<Row[]>(() =>
-    data.categories.filter((c) => c.preset === 'fix' && !c.archived)
-      .map((c) => ({ key: c.id, category: c, name: c.name, amount: '', interval: c.presetInterval, dueDay: 1, anchor: month })),
-  );
+  // Eingaben je Kategorie. Sie bleiben erhalten, wenn man noch einmal zu den Kategorien zurückgeht.
+  const [edits, setEdits] = useState<Record<string, Partial<Row>>>({});
+  const rows: Row[] = data.categories.filter((c) => c.preset === 'fix' && !c.archived)
+    .map((c) => ({ key: c.id, category: c, name: c.name, amount: '', interval: c.presetInterval, dueDay: 1, anchor: month, ...edits[c.id] }));
   const patch = (key: string, p: Partial<Row>) => {
-    setRows(rows.map((r) => (r.key === key ? { ...r, ...p } : r)));
+    setEdits({ ...edits, [key]: { ...edits[key], ...p } });
     setError(null);
   };
 
@@ -102,7 +103,7 @@ export function SetupData() {
     if (!cents) return setError('Bitte gib einen Betrag ein, zum Beispiel 2.500,00.');
     await store.commit({ put: [newSalary(month, cents, payday)] });
     setError(null);
-    setStep('fix');
+    setStep('kategorien');
   };
 
   const finish = async () => {
@@ -138,7 +139,7 @@ export function SetupData() {
 
   if (step === 'gehalt') {
     return (
-      <Frame step={3} title="Dein Gehalt" intro="Einmal eintragen, es zählt dann jeden Monat.">
+      <Frame step={3} title="Dein Einkommen" intro="Was kommt jeden Monat herein, zum Beispiel Gehalt, Rente oder BAföG? In der App heißt es „Gehalt“. Einmal eintragen genügt.">
         <form className="stapel" noValidate onSubmit={(e) => { e.preventDefault(); void saveSalary(); }}>
           <button type="button" className="auswahl" onClick={() => setStep('backup')}>
             <strong>Ich habe schon ein Backup</strong>
@@ -159,14 +160,18 @@ export function SetupData() {
             <div className="monatsfeld"><MonthPicker /></div>
           </div>
           <button type="submit" className="knopf breit">Weiter</button>
-          <button type="button" className="text-knopf" onClick={() => { setError(null); setStep('fix'); }}>Überspringen</button>
+          <button type="button" className="text-knopf" onClick={() => { setError(null); setStep('kategorien'); }}>Überspringen</button>
         </form>
       </Frame>
     );
   }
 
+  if (step === 'kategorien') return <ChooseCategories onDone={() => setStep('fix')} />;
+
   return (
-    <Frame step={4} title="Deine Fixkosten" intro={`Trage ein, was regelmäßig abgeht. Leere Zeilen werden übersprungen. Alles gilt ab ${formatMonth(month)}.`}>
+    <Frame step={5} title="Deine Fixkosten" intro={rows.length > 0
+      ? `Trage ein, was regelmäßig abgeht. Leere Zeilen werden übersprungen. Alles gilt ab ${formatMonth(month)}.`
+      : 'Unter deinen Kategorien ist keine für Fixkosten. Du kannst sie jederzeit ergänzen.'}>
       <form className="stapel" noValidate autoComplete="off" onSubmit={(e) => { e.preventDefault(); void finish(); }}>
         {rows.map((r) => (
           <fieldset key={r.key} className="fix-zeile">
@@ -200,7 +205,97 @@ export function SetupData() {
         ))}
         {error && <p className="fehler" role="alert">{error}</p>}
         <button type="submit" className="knopf breit" disabled={busy}>Fertig</button>
-        <p className="feld-hinweis mittig">Weitere Fixkosten kannst du später jederzeit ergänzen.</p>
+        <button type="button" className="text-knopf" onClick={() => { setError(null); setStep('kategorien'); }}>Zurück zu den Kategorien</button>
+        {rows.length > 0 && <p className="feld-hinweis mittig">Weitere Fixkosten kannst du später jederzeit ergänzen.</p>}
+      </form>
+    </Frame>
+  );
+}
+
+/** Auswahl aus dem Vorrat, dazu eigene. Vorausgewählt ist, was die meisten brauchen. */
+function ChooseCategories({ onDone }: { onDone: () => void }) {
+  const { data, store } = useApp();
+  const known = CATALOG.flatMap(([, list]) => list);
+  const [chosen, setChosen] = useState(() => new Set(data.categories.map((c) => c.id)));
+  const [own, setOwn] = useState<Template[]>(() =>
+    data.categories.filter((c) => c.id !== MISC.id && !known.some((t) => t.id === c.id))
+      .map((c) => ({ id: c.id, name: c.name, icon: c.icon, preset: c.preset, interval: c.presetInterval })),
+  );
+  const [name, setName] = useState('');
+  const [preset, setPreset] = useState<Preset>('variabel');
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const toggle = (id: string) => {
+    const next = new Set(chosen);
+    if (!next.delete(id)) next.add(id);
+    setChosen(next);
+  };
+  /** Legt die eingetippte Kategorie an. Gibt `null` zurück, wenn der Name nicht geht. */
+  const withTyped = (): { chosen: Set<string>; own: Template[] } | null => {
+    const clean = name.trim();
+    if (!clean) return { chosen, own };
+    const same = [...known, ...own, MISC].find((t) => t.name.toLocaleLowerCase('de') === clean.toLocaleLowerCase('de'));
+    if (same?.id === MISC.id) {
+      setNameError('„Sonstiges“ ist immer dabei.');
+      return null;
+    }
+    const added: Template = same ?? { id: crypto.randomUUID(), name: clean, icon: 'wallet', preset, interval: 1 };
+    return { chosen: new Set([...chosen, added.id]), own: same ? own : [...own, added] };
+  };
+  const add = () => {
+    if (!name.trim()) return setNameError('Bitte gib einen Namen ein.');
+    const next = withTyped();
+    if (!next) return;
+    setChosen(next.chosen);
+    setOwn(next.own);
+    setName('');
+  };
+  const submit = async () => {
+    const next = withTyped(); // Auch ein nur eingetippter Name geht nicht verloren.
+    if (!next) return;
+    const put = createCategories(next.chosen, next.own, Date.now());
+    const del = data.categories.filter((c) => !put.some((p) => p.id === c.id)).map((c) => c.id);
+    try {
+      await store.commit({ put, del });
+      onDone();
+    } catch {
+      setError('Speichern hat nicht geklappt. Bitte versuche es erneut.');
+    }
+  };
+
+  const chips = (list: Template[]) => (
+    <div className="chips">
+      {list.map((t) => (
+        <button key={t.id} type="button" className="chip" aria-pressed={chosen.has(t.id)} onClick={() => toggle(t.id)}>
+          <Symbol icon={t.icon} />{t.name}
+        </button>
+      ))}
+    </div>
+  );
+  return (
+    <Frame step={4} title="Deine Kategorien" intro="Wofür gibst du Geld aus? Tippe an, was zu dir passt. Du kannst das später jederzeit ändern.">
+      <form className="stapel" noValidate autoComplete="off" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        {CATALOG.map(([group, list]) => (
+          <section key={group} className="auswahl-gruppe"><h2>{group}</h2>{chips(list)}</section>
+        ))}
+        <section className="auswahl-gruppe">
+          <h2>Eigene Kategorie</h2>
+          {own.length > 0 && chips(own)}
+          <Field label="Name" error={nameError}>
+            {(id, by) => (
+              <input id={id} aria-describedby={by} maxLength={40} value={name} onChange={(e) => { setName(e.target.value); setNameError(null); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
+            )}
+          </Field>
+          {name.trim() !== '' && (
+            <Segmented<Preset> label="Art der Ausgabe" value={preset} onChange={setPreset} options={[['variabel', 'Meist einmalig'], ['fix', 'Jeden Monat']]} />
+          )}
+          <button type="button" className="knopf leise breit" onClick={add}>Hinzufügen</button>
+        </section>
+        <p className="feld-hinweis">„Sonstiges“ ist immer dabei.</p>
+        {error && <p className="fehler" role="alert">{error}</p>}
+        <button type="submit" className="knopf breit">Weiter</button>
       </form>
     </Frame>
   );

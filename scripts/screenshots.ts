@@ -21,12 +21,12 @@ async function run(size: { width: number; height: number }, colorScheme: 'light'
   };
   await setup(page, {
     salary: '2500', start: { year: 2027, month: 1 },
-    fix: { Miete: '800', Strom: '75', Internet: '45', GEZ: '55,08', Verträge: '32,99', Yoga: '49' },
+    fix: { Miete: '800', Strom: '75', Internet: '45', GEZ: '55,08', Verträge: '32,99', Sport: '49' }, categories: ['Auto', 'Motorrad', 'Kosmetik', 'Sport'],
   });
   await shot('01-uebersicht-ohne-ausgaben');
   const rows: Array<[string, string, string, string]> = [
     ['62,35', 'Lebensmittel', '2027-03-06', 'Wochenmarkt'], ['18,90', 'Lebensmittel', '2027-03-20', ''],
-    ['54,20', 'Auto', '2027-03-12', 'Tanken'], ['45', 'Wimpern', '2027-03-17', ''], ['12,50', 'Sonstiges', '2027-03-20', 'Geburtstagskarte'],
+    ['54,20', 'Auto', '2027-03-12', 'Tanken'], ['45', 'Kosmetik', '2027-03-17', ''], ['12,50', 'Sonstiges', '2027-03-20', 'Geburtstagskarte'],
     ['120', 'Motorrad', '2027-02-11', 'Reifen'], ['88,40', 'Lebensmittel', '2027-02-05', ''], ['64,10', 'Lebensmittel', '2027-01-15', ''],
   ];
   for (const [amount, category, date, note] of rows) await addExpense(page, amount, category, { date, note });

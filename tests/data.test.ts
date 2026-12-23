@@ -11,7 +11,7 @@ import { Store } from '../src/data/store.ts';
 import {
   changePin, createVault, loadVault, renewRecoveryCode, resetPinWithCode, unlockWithPin, waitSeconds,
 } from '../src/data/vault.ts';
-import { SALARY_ID, SETTINGS_ID } from '../src/domain/defaults.ts';
+import { defaultCategories, SALARY_ID, SETTINGS_ID } from '../src/domain/defaults.ts';
 import { mergeRecords } from '../src/domain/merge.ts';
 import { figures, postenOfMonth } from '../src/domain/posten.ts';
 import { changeFrom, occurrence } from '../src/domain/rules.ts';
@@ -209,7 +209,7 @@ describe('Zusammenführen', () => {
     const d = store.getState().data!;
     expect(d.entries.map((x) => x.amount).sort()).toEqual([1890, 6235]);
     expect(d.rules).toHaveLength(1);
-    expect(d.categories).toHaveLength(11);
+    expect(d.categories).toHaveLength(defaultCategories(1).length);
   });
   it('nimmt die neuere Fassung', () => {
     const mine = { ...buy(1, '2027-01-01'), updatedAt: 10 };
