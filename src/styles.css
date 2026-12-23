@@ -570,6 +570,15 @@ td:last-child { color: var(--text); }
 .fix-zeile .feld { margin-bottom: 8px; }
 .startfehler { padding: 40px 24px; max-width: 60ch; margin: auto; }
 
+/* ---------- Rundgang ---------- */
+.tour { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; padding: 0; border: 0; background: none; color: var(--text); overflow: hidden; }
+.tour::backdrop { background: none; }
+.tour-licht { position: absolute; border-radius: 16px; outline: 3px solid #fff; box-shadow: 0 0 0 200vmax #06140fb8; transition: left 0.25s, top 0.25s, width 0.25s, height 0.25s; }
+.tour-karte { position: absolute; overflow-y: auto; padding: 8px 18px 18px; border-radius: 20px; background: var(--flaeche); }
+.tour-kopf { display: flex; align-items: center; justify-content: space-between; min-height: 44px; color: var(--text-leise); font-size: 15px; }
+.tour-karte h2 { font-size: 20px; font-weight: 650; }
+.tour-text { margin: 6px 0 16px; }
+
 @keyframes auf {
   from { transform: translateY(24px); opacity: 0; }
 }

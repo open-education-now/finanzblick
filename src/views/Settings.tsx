@@ -72,6 +72,12 @@ function Main() {
             <LinkRow href="#/einstellungen/kategorien" title="Kategorien" sub="Hinzufügen, umbenennen, sortieren" />
             <LinkRow href="#/einstellungen/sicherheit" title="PIN und Sperre" sub="PIN ändern, automatische Sperre, Code" />
             <LinkRow href="#/einstellungen/installation" title="Auf dem Homebildschirm installieren" />
+            <li>
+              <button type="button" className="zeile" onClick={() => void store.updateSettings({ tour: true })}>
+                <span className="zeile-text"><span className="zeile-titel">Einweisung</span><span className="zeile-sub">Kurzer Rundgang durch die App</span></span>
+                <ChevronRight size={20} aria-hidden="true" className="blass" />
+              </button>
+            </li>
           </ul>
         </section>
         <Section title="Speicher">

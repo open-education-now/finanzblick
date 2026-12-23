@@ -210,7 +210,7 @@ export class Store {
       const mine = this.requireData().settings;
       const records = backup.records.map((r) =>
         r.type === 'settings'
-          ? { ...r, lastBackupAt: backup.createdAt, backupPassword: mine.backupPassword, onboarded: true }
+          ? { ...r, lastBackupAt: backup.createdAt, backupPassword: mine.backupPassword, onboarded: true, tour: false }
           : r,
       );
       const stored = await sealAll(this.requireKey(), records);

@@ -17,6 +17,7 @@ import { Overview } from './views/Overview.tsx';
 import { Reports } from './views/Reports.tsx';
 import { Settings } from './views/Settings.tsx';
 import { SetupData, SetupVault } from './views/Setup.tsx';
+import { Tour } from './views/Tour.tsx';
 import { UpdateBanner } from './views/UpdateBanner.tsx';
 
 export function App({ store }: { store: Store }) {
@@ -164,6 +165,7 @@ function Unlocked({ store, data, damaged }: { store: Store; data: AppData; damag
       </div>
       {target?.mode === 'gehalt' && <SalaryEditor month={target.month} onClose={() => setTarget(null)} />}
       {target && target.mode !== 'gehalt' && <Editor target={target} onClose={() => setTarget(null)} />}
+      {data.settings.tour && !target && <Tour />}
     </AppContext.Provider>
   );
 }

@@ -59,7 +59,8 @@ export function isRecord(r: unknown): r is Rec {
       return (
         oneOf(r.theme, 'system', 'hell', 'dunkel') && (r.scheme === undefined || isScheme(r.scheme)) && isCount(r.lockAfter) && isCount(r.backupEvery) &&
         (r.lastBackupAt === null || isTime(r.lastBackupAt)) &&
-        (r.backupPassword === null || isStr(r.backupPassword)) && typeof r.onboarded === 'boolean'
+        (r.backupPassword === null || isStr(r.backupPassword)) && typeof r.onboarded === 'boolean' &&
+        (r.tour === undefined || typeof r.tour === 'boolean')
       );
     default:
       return false;

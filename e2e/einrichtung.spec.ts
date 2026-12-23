@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { euro, MARCH, PIN, unlock } from './helpers.ts';
+import { euro, MARCH, PIN, skipTour, unlock } from './helpers.ts';
 
 async function toCategories(page: Page) {
   await page.clock.setFixedTime(MARCH);
@@ -44,6 +44,7 @@ test('Einrichtung: Kategorien abwählen, dazuwählen, eigene anlegen', async ({ 
   await expect(page.getByLabel('Baufinanzierung, Betrag in Euro')).toHaveValue('900');
   await expect(page.getByLabel('Handy, Betrag in Euro')).toBeVisible();
   await chip(page, 'Fertig').click();
+  await skipTour(page);
   await expect(page.getByTestId('donut-summe')).toHaveText(euro('930,00'));
 
   await page.reload();
@@ -63,6 +64,7 @@ test('Einrichtung: ganz ohne Auswahl und nach einer Unterbrechung', async ({ pag
   await chip(page, 'Weiter').click();
   await expect(page.getByText(/ist keine für Fixkosten/)).toBeVisible();
   await chip(page, 'Fertig').click();
+  await skipTour(page);
   await page.getByRole('button', { name: 'Neuer Eintrag' }).click();
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Sonstiges', exact: true })).toBeVisible();
 });

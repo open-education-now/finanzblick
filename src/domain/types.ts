@@ -88,6 +88,8 @@ export interface Settings extends Base {
   /** Gemerktes Backup-Passwort. Liegt nur verschlüsselt auf diesem Gerät, nie im Backup. */
   backupPassword: string | null;
   onboarded: boolean;
+  /** Der Rundgang steht noch aus. Fehlt bei Daten aus der Zeit davor, dann startet er nicht von selbst. */
+  tour?: boolean;
 }
 
 export type Rec = Category | Entry | Rule | Settings;

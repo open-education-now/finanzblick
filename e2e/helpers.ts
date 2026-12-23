@@ -10,6 +10,8 @@ interface Options {
   start?: { month: number; year: number };
   /** Zusätzlich zur Vorauswahl angetippte Kategorien. */
   categories?: string[];
+  /** Rundgang stehen lassen statt überspringen. */
+  tour?: boolean;
 }
 
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -27,7 +29,7 @@ export async function pickMonth(page: Page, year: number, month: number): Promis
 }
 
 /** Durchläuft den ersten Start über die Oberfläche. Gibt den Wiederherstellungscode zurück. */
-export async function setup(page: Page, { now = MARCH, salary, fix = {}, start, categories = ['Auto'] }: Options = {}): Promise<string> {
+export async function setup(page: Page, { now = MARCH, salary, fix = {}, start, categories = ['Auto'], tour = false }: Options = {}): Promise<string> {
   await page.clock.setFixedTime(now);
   await page.goto('./');
   await page.getByLabel('Neue PIN').fill(PIN);
@@ -49,8 +51,14 @@ export async function setup(page: Page, { now = MARCH, salary, fix = {}, start, 
   await expect(page.getByRole('heading', { name: 'Deine Fixkosten' })).toBeVisible();
   for (const [name, amount] of Object.entries(fix)) await page.getByLabel(`${name}, Betrag in Euro`).fill(amount);
   await page.getByRole('button', { name: 'Fertig' }).click();
+  if (!tour) await skipTour(page);
   await expect(page.getByRole('heading', { name: 'Übersicht' })).toBeVisible();
   return blocks.join('-');
+}
+
+export async function skipTour(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Überspringen' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
 }
 
 export async function unlock(page: Page, pin = PIN): Promise<void> {

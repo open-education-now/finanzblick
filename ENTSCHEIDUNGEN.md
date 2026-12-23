@@ -60,3 +60,10 @@
 - **„Sonstiges“ ist immer dabei,** damit jede Ausgabe einen Platz findet.
 - **Farben vergibt die App nach der Auswahl,** so sind bis zu zwölf Kategorien plus „Sonstiges“ eindeutig. Danach wiederholen sie sich.
 - **„Einkommen“ statt „Gehalt“ in der Einrichtung,** weil auch Rente oder BAföG gemeint sein kann. Der Reiter heißt weiter „Gehalt“.
+
+## Einweisung
+
+- **Rundgang in der echten App** statt eigener Erklärseiten: Er hebt neun Stellen hervor, fünf in der App und vier in den Einstellungen.
+- **Er läuft nicht von selbst weiter,** jeder liest in seinem Tempo. „Überspringen“ beendet ihn.
+- **Bei einer Unterbrechung** beginnt er nach dem Entsperren noch einmal, bis er beendet oder übersprungen ist.
+- **Nach einer Wiederherstellung und nach einem Update** startet er nicht, dann kennt man die App schon. Er lässt sich jederzeit unter Einstellungen, „Einweisung“ öffnen.

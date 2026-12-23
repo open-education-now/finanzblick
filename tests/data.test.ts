@@ -92,9 +92,15 @@ describe('Speicher', () => {
     await store.commit({ put: [buy(6235, '2027-03-06', 'Lebensmittel', 'Wochenmarkt'), fix('Miete', 80000), salary(250000)] });
     await store.replaceWithBackup({ createdAt: 5, records: store.all() });
     const text = await diskText(store.db);
-    for (const s of ['Wochenmarkt', 'Miete', 'Lebensmittel', 'Gehalt', 'Yoga', '6235', '80000', '250000', '2027-03', 'amount', 'categoryId', '482915']) {
+    for (const s of ['Wochenmarkt', 'Miete', 'Lebensmittel', 'Gehalt', 'Yoga', ':6235', ':80000', ':250000', '2027-03', 'amount', 'categoryId', '482915']) {
       expect(text.includes(s), s).toBe(false);
     }
+  });
+  it('Rundgang startet nach einer Wiederherstellung nicht', async () => {
+    const { store } = await freshStore();
+    await store.updateSettings({ tour: true });
+    await store.replaceWithBackup({ createdAt: 5, records: store.all() });
+    expect(store.getState().data!.settings).toMatchObject({ onboarded: true, tour: false });
   });
   it('macht Anlegen, Ändern und Löschen rückgängig', async () => {
     const { store } = await freshStore();
@@ -163,7 +169,10 @@ describe('Backup', () => {
   });
   it('enthält weder Klartext noch das gemerkte Passwort', async () => {
     const file = await createBackup(records(), 'mein-backup-passwort');
-    expect(file).not.toMatch(/Miete|6235|Käse/);
+    // Mit Doppelpunkt, denn bloße Ziffern stecken manchmal zufällig im Zeitstempel.
+    const plain = /Miete|:6235\b|Käse/;
+    expect(JSON.stringify(records())).toMatch(/:6235\b/);
+    expect(file).not.toMatch(plain);
     const settings = (await readBackup(file, 'mein-backup-passwort')).records.find((r) => r.type === 'settings');
     expect(settings).toMatchObject({ backupPassword: null });
   });

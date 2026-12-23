@@ -118,7 +118,7 @@ export function SetupData() {
       createdAt: now + i, updatedAt: now,
       versions: [{ from: month, amount: parseAmount(r.amount) ?? 0, interval: r.interval, dueDay: r.dueDay, anchor: validAnchor(month, r), categoryId: r.category.id }],
     }));
-    const put: Rec[] = [...rules, { ...data.settings, onboarded: true }];
+    const put: Rec[] = [...rules, { ...data.settings, onboarded: true, tour: true }];
     try {
       await store.commit({ put });
       setMonth(thisMonth);
