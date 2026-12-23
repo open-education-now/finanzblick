@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { STORAGE_PREFIX } from '../config.ts';
-import type { Theme } from '../domain/types.ts';
+import { isStandard, schemeColors, STANDARD_SCHEME } from '../domain/colors.ts';
+import type { Scheme, Theme } from '../domain/types.ts';
 
 // Nur Bedien-Einstellungen, niemals Finanzdaten.
 const storageKey = (name: string) => `${STORAGE_PREFIX}-${name}`;
@@ -22,26 +23,51 @@ export function writeLocal(name: string, value: string): void {
 }
 
 export function clearLocal(): void {
-  for (const name of ['design', 'pin-art']) localStorage.removeItem(storageKey(name));
+  for (const name of ['design', 'farben', 'pin-art']) localStorage.removeItem(storageKey(name));
 }
 
 const dark = window.matchMedia('(prefers-color-scheme: dark)');
 
-export function applyTheme(theme: Theme): void {
-  const isDark = theme === 'dunkel' || (theme === 'system' && dark.matches);
-  document.documentElement.dataset.theme = isDark ? 'dunkel' : 'hell';
+let theme: Theme = 'system';
+let scheme: Scheme = STANDARD_SCHEME;
+
+/** Setzt Hell/Dunkel und das Farbschema. Der Standard steht vollständig in styles.css. */
+function applyLook(): void {
+  const root = document.documentElement;
+  const mode = theme === 'dunkel' || (theme === 'system' && dark.matches) ? 'dunkel' : 'hell';
+  root.dataset.theme = mode;
+  const colors = schemeColors(scheme, mode); // Beide Modi liefern dieselben Namen.
+  for (const [name, value] of Object.entries(colors)) {
+    if (isStandard(scheme)) root.style.removeProperty(`--${name}`);
+    else root.style.setProperty(`--${name}`, value);
+  }
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', colors.tanne ?? '');
 }
 
 /** Merkt sich das Design außerhalb des Tresors, damit auch der Sperrbildschirm passt. */
-export function setTheme(theme: Theme): void {
-  writeLocal('design', theme);
-  applyTheme(theme);
+export function setTheme(next: Theme): void {
+  theme = next;
+  writeLocal('design', next);
+  applyLook();
+}
+
+/** Zeigt ein Farbschema sofort an, ohne es zu speichern. */
+export function previewScheme(next: Scheme): void {
+  scheme = next;
+  applyLook();
+}
+
+export function setScheme(next: Scheme): void {
+  writeLocal('farben', `${next.hue}-${next.pair}`);
+  previewScheme(next);
 }
 
 export function startTheme(): void {
-  const saved = () => (readLocal('design') as Theme | null) ?? 'system';
-  applyTheme(saved());
-  dark.addEventListener('change', () => applyTheme(saved()));
+  theme = (readLocal('design') as Theme | null) ?? 'system';
+  const [, hue, pair] = /^(\d{1,3})-(ton|komplementaer)$/.exec(readLocal('farben') ?? '') ?? [];
+  if (hue && pair) scheme = { hue: Number(hue) % 360, pair: pair as Scheme['pair'] };
+  applyLook();
+  dark.addEventListener('change', applyLook);
 }
 
 export const isIos =

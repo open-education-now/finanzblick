@@ -61,7 +61,7 @@ async function run(size: { width: number; height: number }, colorScheme: 'light'
   await page.getByRole('dialog').getByRole('button', { name: 'GEZ' }).click();
   await shot('11-eintragen-fix');
   await page.getByRole('button', { name: 'Schließen' }).click();
-  for (const [route, name] of [['', '12-einstellungen'], ['/backup', '13-backup'], ['/kategorien', '14-kategorien'], ['/sicherheit', '15-sicherheit'], ['/installation', '16-installation']]) {
+  for (const [route, name] of [['', '12-einstellungen'], ['/backup', '13-backup'], ['/farben', '17-farben'], ['/kategorien', '14-kategorien'], ['/sicherheit', '15-sicherheit'], ['/installation', '16-installation']]) {
     await page.goto(`./#/einstellungen${route}`);
     await shot(name!, true);
   }

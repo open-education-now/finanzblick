@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { APP_NAME } from '../config.ts';
 import type { Store } from '../data/store.ts';
 import { lockedUntil, resetPinWithCode, unlockWithPin } from '../data/vault.ts';
-import { Field } from '../ui/parts.tsx';
+import { Field, Logo } from '../ui/parts.tsx';
 import { NewSecret, PinField, rememberSecretKind } from '../ui/Secret.tsx';
 import { UpdateBanner } from './UpdateBanner.tsx';
 
@@ -52,7 +52,7 @@ export function Lock({ store }: { store: Store }) {
   return (
     <div className="einstieg">
       <header className="einstieg-kopf">
-        <img src="./icon.svg" alt="" width={64} height={64} />
+        <Logo />
         <h1>{forgot ? 'PIN zurücksetzen' : APP_NAME}</h1>
       </header>
       <main className="einstieg-inhalt">

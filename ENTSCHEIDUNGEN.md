@@ -41,3 +41,13 @@
 - **Kreisdiagramm in fester Reihenfolge.** Segmente springen nicht, und benachbarte Farben bleiben auch bei Farbfehlsichtigkeit unterscheidbar (rechnerisch geprüft). Die Legende ist nach Betrag sortiert. Anteile unter 2 % sind im Kreis zusammengefasst, in der Legende stehen sie einzeln.
 - **Eigene Zahlentastatur auf Touch-Geräten.** Das Komma ist immer da, und keine Systemtastatur verdeckt das Formular.
 - **Schrift Figtree,** im Projekt enthalten, mit gleich breiten Ziffern.
+
+## Farbschema
+
+- **Du wählst nur die Hauptfarbe,** als Vorlage oder mit dem Regler. Den Akzent rechnet die App aus: Ton in Ton oder die Komplementärfarbe. So entstehen keine unruhigen Mischungen.
+- **Komplementär heißt: genau gegenüber im Farbkreis OKLCH.** Er bildet die Wahrnehmung besser ab als der übliche Farbkreis am Bildschirm. Zu Blau gehört dort Gold, zu Petrol Orange.
+- **Sparsam eingesetzt.** Die Komplementärfarbe erscheint beim Plus-Knopf, bei Statushinweisen, im Logo der App und bei den variablen Ausgaben im Tagesdiagramm. Normale Knöpfe behalten die Hauptfarbe.
+- **Lesbar in jedem Ton.** Jeder Farbton übernimmt exakt die Helligkeit der geprüften Standardfarbe. Ein Test rechnet alle 360 Töne in Hell und Dunkel nach.
+- **Kategoriefarben ändern sich nicht.** Sie sind aufeinander abgestimmt und bleiben überall gleich.
+- **Das Symbol auf dem Homebildschirm bleibt grün.** Eine Web-App kann es nach der Installation nicht selbst umfärben.
+- **Keine Umwandlung der Daten nötig.** Das Farbschema ist ein zusätzliches Feld. Fehlt es, gilt der Standard.

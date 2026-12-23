@@ -9,7 +9,7 @@ import type { Category, Interval, MonthStr, Rec, Rule } from '../domain/types.ts
 import { useApp } from '../state/app.ts';
 import { isAndroid, isIos, isStandalone, requestPersistence } from '../state/device.ts';
 import { CategoryIcon } from '../ui/icons.tsx';
-import { Field, MonthPicker } from '../ui/parts.tsx';
+import { Field, MonthPicker, Logo } from '../ui/parts.tsx';
 import { newSalary } from '../ui/SalaryEditor.tsx';
 import { NewSecret, RecoveryCode, rememberSecretKind } from '../ui/Secret.tsx';
 import { InstallGuide } from './Install.tsx';
@@ -20,7 +20,7 @@ function Frame({ step, title, intro, children }: { step?: number; title: string;
   return (
     <div className="einstieg">
       <header className="einstieg-kopf">
-        {step ? <p className="kopf-label">Schritt {step} von 4</p> : <img src="./icon.svg" alt="" width={64} height={64} />}
+        {step ? <p className="kopf-label">Schritt {step} von 4</p> : <Logo />}
         <h1>{title}</h1>
         {intro && <p>{intro}</p>}
       </header>

@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { addExpense, setup } from './helpers.ts';
 
-const ROUTES = ['uebersicht', 'ausgaben', 'einnahmen/gehalt', 'einnahmen/sonstiges', 'fixkosten', 'berichte/tag/2027-03-06', 'berichte/monat/2027-03', 'berichte/jahr/2027', 'berichte/frei/2027-02-01/2027-03-31', 'einstellungen', 'einstellungen/backup', 'einstellungen/kategorien', 'einstellungen/sicherheit', 'einstellungen/installation'];
+const ROUTES = ['uebersicht', 'ausgaben', 'einnahmen/gehalt', 'einnahmen/sonstiges', 'fixkosten', 'berichte/tag/2027-03-06', 'berichte/monat/2027-03', 'berichte/jahr/2027', 'berichte/frei/2027-02-01/2027-03-31', 'einstellungen', 'einstellungen/backup', 'einstellungen/farben', 'einstellungen/kategorien', 'einstellungen/sicherheit', 'einstellungen/installation'];
 
 /** Findet Überläufe, zu kleine Tippflächen und Felder, die das iPhone zum Zoomen bringen. */
 async function layoutProblems(page: Page): Promise<string[]> {

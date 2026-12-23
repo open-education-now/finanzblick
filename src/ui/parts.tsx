@@ -223,3 +223,14 @@ export function SliceSheet({ name, slices, onClose }: { name: string; slices: Sl
     </Sheet>
   );
 }
+
+/** Zeichen der App in den Farben des gewählten Farbschemas. */
+export function Logo() {
+  return (
+    <svg className="logo" viewBox="90 90 332 332" width={56} height={56} aria-hidden="true">
+      <path d="M256 122a134 134 0 0 1 128.900 170.700" />
+      <path d="M369.600 327a134 134 0 0 1-218.600 11.800" />
+      <path d="M131.500 306.500a134 134 0 0 1 84.300-178.300" />
+    </svg>
+  );
+}

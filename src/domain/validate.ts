@@ -26,6 +26,9 @@ function isOverride([month, o]: [string, unknown]): boolean {
   );
 }
 
+const isScheme = (v: unknown) =>
+  isObj(v) && isCount(v.hue) && (v.hue as number) < 360 && oneOf(v.pair, 'ton', 'komplementaer');
+
 /** Prüft einen Datensatz vollständig. Schützt den Import vor defekten Dateien. */
 export function isRecord(r: unknown): r is Rec {
   if (!isObj(r) || !isId(r.id) || !isTime(r.createdAt) || !isTime(r.updatedAt)) return false;
@@ -54,7 +57,7 @@ export function isRecord(r: unknown): r is Rec {
     }
     case 'settings':
       return (
-        oneOf(r.theme, 'system', 'hell', 'dunkel') && isCount(r.lockAfter) && isCount(r.backupEvery) &&
+        oneOf(r.theme, 'system', 'hell', 'dunkel') && (r.scheme === undefined || isScheme(r.scheme)) && isCount(r.lockAfter) && isCount(r.backupEvery) &&
         (r.lastBackupAt === null || isTime(r.lastBackupAt)) &&
         (r.backupPassword === null || isStr(r.backupPassword)) && typeof r.onboarded === 'boolean'
       );

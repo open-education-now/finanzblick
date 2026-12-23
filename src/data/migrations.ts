@@ -1,5 +1,8 @@
 
-/** Version des Datenformats. Bei jeder Änderung an types.ts erhöhen und unten eine Stufe ergänzen. */
+/**
+ * Version des Datenformats. Bei jeder Änderung an types.ts erhöhen und unten eine Stufe ergänzen.
+ * Ausnahme: Ein neues Feld, das fehlen darf, braucht keine Umwandlung.
+ */
 export const DATA_VERSION = 1;
 
 /**

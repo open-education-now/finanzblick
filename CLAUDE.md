@@ -41,9 +41,10 @@ Einmalig für die Bedientests: `npx playwright install chromium webkit`.
 ## Nicht brechen
 
 - `STORAGE_PREFIX` nie ändern, sonst findet die App vorhandene Daten nicht mehr.
-- Alte Backups müssen lesbar bleiben. `tests/fixtures/sicherung-v1.json` ist eingefroren. Neue Datenform: `DATA_VERSION` erhöhen und eine Stufe in `migrations.ts` ergänzen, alte Stufen nicht ändern.
+- Alte Backups müssen lesbar bleiben. `tests/fixtures/sicherung-v1.json` ist eingefroren. Neue Datenform (außer Feldern, die fehlen dürfen): `DATA_VERSION` erhöhen und eine Stufe in `migrations.ts` ergänzen, alte Stufen nicht ändern.
 - Erst verschlüsselt auf die Platte schreiben, dann den Speicher im Programm ändern. Nichts im Klartext ablegen oder protokollieren.
 - Beschädigte Datensätze melden, nie löschen.
+- Farben der Oberfläche stehen in `styles.css` und gespiegelt in `BASE` (`src/domain/colors.ts`), ein Test vergleicht beide. Neue Farben als Variable anlegen, nicht fest eintragen, sonst folgen sie dem Farbschema nicht.
 - Keine externen Aufrufe, kein CDN. Die CSP in `vite.config.ts` nicht lockern.
 - Nur eigene Caches löschen. Alle Pfade relativ halten (`base: './'`).
 - Keine echten Finanzdaten oder Backups ins Repository.

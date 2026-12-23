@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { APP_NAME } from '../config.ts';
 import { createCsv } from '../data/csv.ts';
 import { changePin, renewRecoveryCode } from '../data/vault.ts';
+import { schemeName, STANDARD_SCHEME } from '../domain/colors.ts';
 import { COLORS } from '../domain/defaults.ts';
 import { INTERVAL_LABEL, INTERVALS } from '../domain/rules.ts';
 import type { Category, Interval, Preset, Theme } from '../domain/types.ts';
@@ -12,6 +13,7 @@ import { CATEGORY_ICONS, CategoryIcon } from '../ui/icons.tsx';
 import { Field, Head, Section, Segmented } from '../ui/parts.tsx';
 import { NewSecret, PinField, RecoveryCode, rememberSecretKind } from '../ui/Secret.tsx';
 import { Confirm, Sheet } from '../ui/Sheet.tsx';
+import { ColorPage } from './Colors.tsx';
 import { BackupPage, download, fileName } from './Backup.tsx';
 import { InstallGuide } from './Install.tsx';
 import { backupDate } from './Overview.tsx';
@@ -36,6 +38,7 @@ const STORAGE_TEXT: Record<StorageStatus, string> = {
 export function Settings({ page }: { page?: string }) {
   switch (page) {
     case 'backup': return <BackupPage />;
+    case 'farben': return <ColorPage />;
     case 'kategorien': return <Categories />;
     case 'sicherheit': return <Security />;
     case 'installation':
@@ -51,6 +54,7 @@ function Main() {
   useEffect(() => {
     void requestPersistence().then(setStatus);
   }, []);
+  const scheme = data.settings.scheme ?? STANDARD_SCHEME;
   return (
     <>
       <Head title="Einstellungen" back="#/uebersicht" />
@@ -58,6 +62,9 @@ function Main() {
         <Section title="Darstellung">
           <Segmented<Theme> label="Design" value={data.settings.theme} options={[['system', 'System'], ['hell', 'Hell'], ['dunkel', 'Dunkel']]}
             onChange={(theme) => { setTheme(theme); void store.updateSettings({ theme }); }} />
+          <ul className="liste">
+            <LinkRow href="#/einstellungen/farben" title="Farbschema" sub={`${schemeName(scheme.hue)}, ${scheme.pair === 'ton' ? 'Ton in Ton' : 'mit Komplementärfarbe'}`} />
+          </ul>
         </Section>
         <section className="block">
           <ul className="liste">

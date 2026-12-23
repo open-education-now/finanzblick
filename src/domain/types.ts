@@ -9,6 +9,11 @@ export type Interval = 1 | 3 | 6 | 12;
 export type Kind = 'ausgabe' | 'einnahme';
 export type Preset = 'fix' | 'variabel' | 'gemischt';
 export type Theme = 'system' | 'hell' | 'dunkel';
+/** Farbschema: Hauptfarbton (0 bis 359) und ob der Akzent die Komplementärfarbe ist. */
+export interface Scheme {
+  hue: number;
+  pair: 'ton' | 'komplementaer';
+}
 
 interface Base {
   id: string;
@@ -73,6 +78,8 @@ export interface Rule extends Base {
 export interface Settings extends Base {
   type: 'settings';
   theme: Theme;
+  /** Fehlt bei Daten aus der Zeit vor der Farbwahl. Dann gilt der Standard. */
+  scheme?: Scheme;
   /** Sekunden im Hintergrund bis zur Sperre. */
   lockAfter: number;
   /** Tage zwischen Backup-Erinnerungen, 0 = aus. */

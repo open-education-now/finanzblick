@@ -165,13 +165,13 @@ function MonthChart({ posten, month }: { posten: Posten[]; month: string }) {
       href: `#/berichte/tag/${date}`, planned: list.some((p) => p.status !== 'gebucht'),
       parts: [
         { key: 'fix', name: 'Fixkosten', color: 'akzent', amount: f.fixed },
-        { key: 'variabel', name: 'Variabel', color: 'orange', amount: f.variable },
+        { key: 'variabel', name: 'Variabel', color: 'variabel', amount: f.variable },
       ],
     };
   });
   return (
     <Section title="Ausgaben pro Tag">
-      <Bars label="Ausgaben pro Tag" hint="Tippe auf einen Balken, um den Tag zu öffnen." columns={columns} legend={[{ name: 'Fixkosten', color: 'akzent' }, { name: 'Variabel', color: 'orange' }]} />
+      <Bars label="Ausgaben pro Tag" hint="Tippe auf einen Balken, um den Tag zu öffnen." columns={columns} legend={[{ name: 'Fixkosten', color: 'akzent' }, { name: 'Variabel', color: 'variabel' }]} />
     </Section>
   );
 }

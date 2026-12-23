@@ -1,10 +1,11 @@
 import { CalendarClock, ChartColumn, ChartPie, Plus, ReceiptText, TriangleAlert, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Change, Store } from './data/store.ts';
+import { STANDARD_SCHEME } from './domain/colors.ts';
 import { monthOf } from './domain/dates.ts';
 import type { AppData } from './domain/types.ts';
 import { AppContext, type AppContextValue, type EditorTarget, targetFor, useToday } from './state/app.ts';
-import { requestPersistence, setTheme } from './state/device.ts';
+import { requestPersistence, setScheme, setTheme } from './state/device.ts';
 import { useRoute } from './state/router.ts';
 import { Editor, hasPendingDraft } from './ui/Editor.tsx';
 import { SalaryEditor } from './ui/SalaryEditor.tsx';
@@ -79,6 +80,7 @@ function Unlocked({ store, data, damaged }: { store: Store; data: AppData; damag
   useAutoLock(lock, data.settings.lockAfter);
   useEffect(() => void requestPersistence(), []);
   useEffect(() => setTheme(data.settings.theme), [data.settings.theme]);
+  useEffect(() => setScheme(data.settings.scheme ?? STANDARD_SCHEME), [data.settings.scheme]);
 
   const show = useCallback((message: string, undo?: Change) => {
     clearTimeout(toastTimer.current);
