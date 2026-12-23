@@ -23,7 +23,7 @@ export function writeLocal(name: string, value: string): void {
 }
 
 export function clearLocal(): void {
-  for (const name of ['design', 'farben', 'pin-art']) localStorage.removeItem(storageKey(name));
+  for (const name of ['design', 'farben', 'pin-art', 'widget', 'widget-tag']) localStorage.removeItem(storageKey(name));
 }
 
 const dark = window.matchMedia('(prefers-color-scheme: dark)');

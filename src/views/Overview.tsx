@@ -6,6 +6,7 @@ import type { AppData } from '../domain/types.ts';
 import { useApp } from '../state/app.ts';
 import { Donut } from '../ui/Donut.tsx';
 import { Amount, Empty, Head, HeadValue, MonthPicker, PostenList, Section } from '../ui/parts.tsx';
+import { WidgetHint } from './Widget.tsx';
 
 const DAY = 86_400_000;
 
@@ -51,6 +52,7 @@ export function Overview() {
               <span><strong>Zeit für ein Backup</strong> Es gibt neue Einträge. Letztes Backup: {backupDate(data.settings.lastBackupAt)}.</span>
             </a>
           )}
+          <WidgetHint />
           {open.length > 0 && (
             <Section title={planned ? 'Geplante Fixkosten' : 'Noch fällig'} action={<Amount cents={openSum} className="blass" />}>
               <PostenList posten={open} showDate />

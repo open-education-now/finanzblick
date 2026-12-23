@@ -67,3 +67,12 @@
 - **Er läuft nicht von selbst weiter,** jeder liest in seinem Tempo. „Überspringen“ beendet ihn.
 - **Bei einer Unterbrechung** beginnt er nach dem Entsperren noch einmal, bis er beendet oder übersprungen ist.
 - **Nach einer Wiederherstellung und nach einem Update** startet er nicht, dann kennt man die App schon. Er lässt sich jederzeit unter Einstellungen, „Einweisung“ öffnen.
+
+## Widget (iPhone)
+
+- **Über die App Scriptable,** weil Web-Apps auf dem iPhone kein eigenes Widget anlegen dürfen. Ein eigener Server oder eine App im App Store wären dafür zu viel.
+- **Finanzblick meldet nur Tag und Status,** keine Beträge. Das Datum liegt unverschlüsselt auf dem Gerät.
+- **Nur die erste heutige Ausgabe meldet sich,** denn dabei wechselt das iPhone kurz zu Scriptable. Wird sie wieder gelöscht, bleibt das Widget auf erledigt. Antippen des Widgets setzt es zurück.
+- **„Heute nichts ausgegeben“** gibt es, damit das Widget an solchen Tagen nicht offen bleibt.
+- **Antippen öffnet den Status in Scriptable,** nicht Finanzblick. Eine Webadresse würde in Safari landen, und dort liegen andere Daten.
+- **Das Datum steht im Widget,** weil iOS den Zeitpunkt der Erneuerung selbst bestimmt.

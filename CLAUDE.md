@@ -24,6 +24,7 @@ Einmalig für die Bedientests: `npx playwright install chromium webkit`.
 - `src/data/`: Verschlüsselung, Datenbank, Tresor, Backup, CSV, Umwandlungen, `store.ts` als einziger Schreibweg
 - `src/state/`: Routing, Updates, Geräteeigenschaften, App-Kontext
 - `src/ui/`: Bausteine (Formular, Diagramme, Dialoge), `src/views/`: Seiten
+- `src/widget/scriptable.js`: iPhone-Widget für die App Scriptable, wird als Text ausgeliefert und nie von der App ausgeführt
 - `tests/`: Unit-Tests, `e2e/`: Bedientests (`@nur-chromium` läuft nicht in WebKit)
 
 ## Rechenregeln
