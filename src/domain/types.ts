@@ -1,0 +1,93 @@
+/** Ganze Cent. Niemals Kommazahlen. */
+export type Cent = number;
+/** Lokales Datum `JJJJ-MM-TT`. */
+export type DateStr = string;
+/** Monat `JJJJ-MM`. */
+export type MonthStr = string;
+
+export type Interval = 1 | 3 | 6 | 12;
+export type Kind = 'ausgabe' | 'einnahme';
+export type Preset = 'fix' | 'variabel' | 'gemischt';
+export type Theme = 'system' | 'hell' | 'dunkel';
+
+interface Base {
+  id: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface Category extends Base {
+  type: 'category';
+  name: string;
+  color: string;
+  icon: string;
+  preset: Preset;
+  presetInterval: Interval;
+  order: number;
+  archived: boolean;
+}
+
+/** Einmalige Ausgabe oder einmalige Einnahme. */
+export interface Entry extends Base {
+  type: 'entry';
+  kind: Kind;
+  amount: Cent;
+  date: DateStr;
+  /** Bei Einnahmen `null`. */
+  categoryId: string | null;
+  note: string;
+}
+
+/** Konditionen einer Regel, gültig ab einem Monat bis zur nächsten Fassung. */
+export interface RuleTerms {
+  amount: Cent;
+  categoryId: string | null;
+  interval: Interval;
+  dueDay: number;
+  /** Ein Monat, in dem die Regel fällig ist. Legt den Takt fest. */
+  anchor: MonthStr;
+}
+
+export interface RuleVersion extends RuleTerms {
+  from: MonthStr;
+}
+
+/** Abweichung eines einzelnen Monats. */
+export interface RuleOverride {
+  amount?: Cent;
+  skipped?: boolean;
+}
+
+/** Wiederkehrende Fixkosten oder das Gehalt. Buchungen werden daraus berechnet. */
+export interface Rule extends Base {
+  type: 'rule';
+  kind: 'fix' | 'gehalt';
+  name: string;
+  start: DateStr;
+  end: DateStr | null;
+  /** Aufsteigend nach `from`, mindestens eine. */
+  versions: RuleVersion[];
+  overrides: Record<MonthStr, RuleOverride>;
+}
+
+export interface Settings extends Base {
+  type: 'settings';
+  theme: Theme;
+  /** Sekunden im Hintergrund bis zur Sperre. */
+  lockAfter: number;
+  /** Tage zwischen Backup-Erinnerungen, 0 = aus. */
+  backupEvery: number;
+  lastBackupAt: number | null;
+  /** Gemerktes Backup-Passwort. Liegt nur verschlüsselt auf diesem Gerät, nie im Backup. */
+  backupPassword: string | null;
+  onboarded: boolean;
+}
+
+export type Rec = Category | Entry | Rule | Settings;
+
+export interface AppData {
+  categories: Category[];
+  entries: Entry[];
+  rules: Rule[];
+  settings: Settings;
+}

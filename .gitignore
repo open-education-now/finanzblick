@@ -1,0 +1,17 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+.vite/
+*.log
+
+# Finanzdaten gehören niemals ins Repository
+*backup*.json
+*backup*.txt
+*.backup
+*.csv
+*.tsv
+*.xlsx
+# Künstliche Testdatei (keine echten Daten)
+!tests/fixtures/*.json
+screenshots/

@@ -1,0 +1,454 @@
+import { Delete } from 'lucide-react';
+import { type FocusEvent, useMemo, useRef, useState } from 'react';
+import type { Change } from '../data/store.ts';
+import { CATEGORY_HINTS } from '../domain/defaults.ts';
+import {
+  firstDay, formatDate, formatMonth, isDate, monthIndex, monthOf,
+} from '../domain/dates.ts';
+import { formatEuro, formatPlain, parseAmount } from '../domain/money.ts';
+import {
+  anchorOptions, changeFrom, changeOnly, clearOverride, dueDate, endBefore, INTERVAL_LABEL, INTERVALS, nextDue, occurrence,
+  removeVersion, skipMonth, versionFor, withStart,
+} from '../domain/rules.ts';
+import type { AppData, Category, Entry, Interval, Kind, MonthStr, Rule, RuleTerms } from '../domain/types.ts';
+import { type EditorTarget, useApp } from '../state/app.ts';
+import { isTouch } from '../state/device.ts';
+import { CategoryIcon } from './icons.tsx';
+import { Amount, Field, Segmented } from './parts.tsx';
+import { Confirm, Sheet } from './Sheet.tsx';
+
+type Target = Exclude<EditorTarget, { mode: 'gehalt' }>;
+
+interface Draft {
+  kind: Kind;
+  fix: boolean;
+  /** Hat die Person selbst zwischen einmalig und fix gewählt? */
+  fixTouched: boolean;
+  intervalTouched: boolean;
+  amount: string;
+  categoryId: string | null;
+  date: string;
+  note: string;
+  interval: Interval;
+  start: string;
+  end: string;
+  dueDay: number;
+  anchor: MonthStr;
+}
+
+/** Angefangener neuer Eintrag. Bleibt im Arbeitsspeicher, falls die App zwischendurch sperrt. */
+let pendingDraft: Draft | null = null;
+export const hasPendingDraft = () => pendingDraft !== null;
+
+const newId = () => crypto.randomUUID();
+const amountText = (cents: number) => formatPlain(cents);
+
+/** Zuletzt genutzte Kategorien zuerst, danach die eigene Reihenfolge. */
+function sortedCategories(data: AppData, keep: string | null): Category[] {
+  const last = new Map<string, number>();
+  for (const e of data.entries) {
+    if (e.categoryId) last.set(e.categoryId, Math.max(last.get(e.categoryId) ?? 0, e.createdAt));
+  }
+  return data.categories
+    .filter((c) => !c.archived || c.id === keep)
+    .sort((a, b) => (last.get(b.id) ?? 0) - (last.get(a.id) ?? 0) || a.order - b.order);
+}
+
+function initialDraft(target: Target, month: MonthStr, today: string): Draft {
+  const base: Draft = {
+    kind: 'ausgabe', fix: false, fixTouched: false, intervalTouched: false, amount: '', categoryId: null, date: today, note: '',
+    interval: 1, start: firstDay(month), end: '', dueDay: 1, anchor: month,
+  };
+  if (target.mode === 'neu') {
+    return pendingDraft ?? {
+      ...base, kind: target.kind, fix: target.fix ?? false, fixTouched: target.fix ?? false, date: target.date ?? today,
+    };
+  }
+  if (target.mode === 'entry') {
+    const e = target.entry;
+    return {
+      ...base, kind: e.kind, fixTouched: true, amount: amountText(e.amount), categoryId: e.categoryId, date: e.date,
+      note: e.note, start: firstDay(monthOf(e.date)), anchor: monthOf(e.date), dueDay: Number(e.date.slice(8)),
+    };
+  }
+  const v = versionFor(target.rule, month);
+  return {
+    ...base, fix: true, fixTouched: true, intervalTouched: true, amount: amountText(occurrence(target.rule, month)?.amount ?? v.amount),
+    categoryId: v.categoryId, date: occurrence(target.rule, month)?.date ?? today, note: target.rule.name,
+    interval: v.interval, start: target.rule.start, end: target.rule.end ?? '', dueDay: v.dueDay,
+    anchor: anchorOptions(month, v.interval).find((m) => (monthIndex(m) - monthIndex(v.anchor)) % v.interval === 0) ?? v.anchor,
+  };
+}
+
+/** Monat, auf den sich eine Änderung bezieht: der angezeigte, aber innerhalb der Laufzeit. */
+function scopeMonth(rule: Rule, month: MonthStr): MonthStr {
+  if (month < monthOf(rule.start)) return monthOf(rule.start);
+  if (rule.end !== null && month > monthOf(rule.end)) return monthOf(rule.end);
+  return month;
+}
+
+export function Editor({ target, onClose }: { target: Target; onClose: () => void }) {
+  const { data, today, month: viewMonth, save } = useApp();
+  const rule = target.mode === 'rule' ? target.rule : null;
+  const entry = target.mode === 'entry' ? target.entry : null;
+  const month = target.mode === 'rule' ? scopeMonth(target.rule, target.month) : viewMonth;
+
+  const [draft, setDraft] = useState(() => initialDraft(target, month, today));
+  const [errors, setErrors] = useState<Partial<Record<'amount' | 'category' | 'date' | 'end' | 'save', string>>>({});
+  const [keypad, setKeypad] = useState(isTouch);
+  const [askScope, setAskScope] = useState<Partial<RuleTerms> | null>(null);
+  const [confirm, setConfirm] = useState<'beenden' | 'loeschen' | null>(null);
+  const [busy, setBusy] = useState(false);
+  const amountRef = useRef<HTMLInputElement>(null);
+  const categories = useMemo(() => sortedCategories(data, draft.categoryId), [data]); // Reihenfolge bleibt während der Eingabe stabil
+
+  const update = (patch: Partial<Draft>) => {
+    const next = { ...draft, ...patch };
+    setDraft(next);
+    setErrors({});
+    if (target.mode === 'neu') pendingDraft = next;
+  };
+  const close = () => {
+    pendingDraft = null;
+    onClose();
+  };
+  const store = async (change: Change, message: string) => {
+    if (busy) return;
+    setBusy(true);
+    if (await save(change, message)) close();
+    else {
+      setBusy(false);
+      setErrors({ save: 'Speichern hat nicht geklappt. Deine Eingabe ist noch da, bitte versuche es erneut.' });
+    }
+  };
+
+  const income = draft.kind === 'einnahme';
+  const isFix = draft.fix && !income;
+  const category = data.categories.find((c) => c.id === draft.categoryId);
+  const name = draft.note.trim() || category?.name || 'Fixkosten';
+
+  // Bei seltenerem Rhythmus: Monate, in denen die Regel fällig sein kann.
+  const anchors = anchorOptions(rule ? month : isDate(draft.start) ? monthOf(draft.start) : month, draft.interval);
+  const anchor = anchors.includes(draft.anchor) ? draft.anchor : (anchors[0] ?? month);
+
+  /** Regel aus dem Formular, für neue Fixkosten und die Vorschau. */
+  const buildRule = (amount: number): Rule => {
+    const from = monthOf(draft.start);
+    return {
+      type: 'rule', kind: 'fix', id: newId(), name, start: draft.start, end: draft.end || null, overrides: {},
+      createdAt: Date.now(), updatedAt: Date.now(),
+      versions: [{ from, amount, interval: draft.interval, dueDay: draft.dueDay, anchor, categoryId: draft.categoryId }],
+    };
+  };
+
+  const pickCategory = (c: Category) => {
+    const patch: Partial<Draft> = { categoryId: c.id };
+    if (!draft.fixTouched) patch.fix = c.preset === 'fix';
+    if (!draft.intervalTouched) patch.interval = c.presetInterval;
+    update(patch);
+  };
+
+  const submit = () => {
+    const amount = parseAmount(draft.amount);
+    const problems: typeof errors = {};
+    if (amount === null) problems.amount = draft.amount.trim() ? 'Diesen Betrag verstehe ich nicht. Beispiel: 12,50' : 'Bitte gib einen Betrag ein.';
+    else if (amount === 0) problems.amount = 'Der Betrag muss größer als 0 sein.';
+    if (!income && !draft.categoryId) problems.category = 'Bitte wähle eine Kategorie.';
+    if (!isDate(isFix ? draft.start : draft.date)) problems.date = 'Bitte wähle ein Datum.';
+    if (isFix && draft.end && (!isDate(draft.end) || draft.end < draft.start)) problems.end = 'Das Ende liegt vor dem Beginn.';
+    setErrors(problems);
+    if (Object.keys(problems).length > 0 || amount === null) {
+      if (problems.amount) amountRef.current?.focus();
+      return;
+    }
+
+    if (isFix && rule) return submitRuleChange(rule, amount);
+    if (isFix) {
+      return void store(
+        { put: [buildRule(amount)], del: entry ? [entry.id] : [] },
+        entry ? 'In Fixkosten umgewandelt' : 'Fixkosten gespeichert',
+      );
+    }
+    const saved: Entry = {
+      type: 'entry', id: entry?.id ?? newId(), kind: draft.kind, amount, date: draft.date,
+      categoryId: income ? null : draft.categoryId, note: draft.note.trim(),
+      createdAt: entry?.createdAt ?? Date.now(), updatedAt: Date.now(),
+    };
+    if (rule) {
+      // Fixkosten werden zur einmaligen Ausgabe; frühere Monate bleiben stehen.
+      const ended = endBefore(rule, month);
+      const note = saved.note === category?.name ? '' : saved.note;
+      return void store({ put: [{ ...saved, note }, ...(ended ? [ended] : [])], del: ended ? [] : [rule.id] }, 'In einmalige Ausgabe umgewandelt');
+    }
+    const what = income ? 'Einnahme' : 'Ausgabe';
+    void store({ put: [saved] }, entry ? `${what} geändert` : `${what} gespeichert: ${formatEuro(amount)}`);
+  };
+
+  /** Name und Laufzeit, die für die ganze Regel gelten. */
+  const withFrame = (r: Rule): Rule => ({ ...withStart(r, draft.start), name, end: draft.end || null });
+
+  const submitRuleChange = (r: Rule, amount: number) => {
+    const old = versionFor(r, month);
+    const patch: Partial<RuleTerms> = {};
+    if (amount !== (occurrence(r, month)?.amount ?? old.amount)) patch.amount = amount;
+    if (draft.categoryId !== old.categoryId) patch.categoryId = draft.categoryId;
+    if (draft.dueDay !== old.dueDay) patch.dueDay = draft.dueDay;
+    const samePhase = (monthIndex(anchor) - monthIndex(old.anchor)) % draft.interval === 0;
+    if (draft.interval !== old.interval || !samePhase) {
+      patch.interval = draft.interval;
+      patch.anchor = anchor;
+    }
+    if (Object.keys(patch).length === 0) void store({ put: [withFrame(r)] }, 'Fixkosten geändert');
+    else setAskScope(patch);
+  };
+
+  const onFocus = (e: FocusEvent) => {
+    if (!isTouch) return;
+    if (e.target === amountRef.current) setKeypad(true);
+    else if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) setKeypad(false);
+  };
+
+  if (rule && askScope) {
+    const onlyAmount = Object.keys(askScope).length === 1 && askScope.amount !== undefined;
+    const due = dueDate(rule, month) !== null;
+    const past = month < monthOf(today);
+    return (
+      <Sheet title="Ab wann gilt die Änderung?" onClose={() => setAskScope(null)}>
+        <div className="stapel">
+          <button type="button" className="auswahl" disabled={busy || !onlyAmount || !due}
+            onClick={() => void store({ put: [changeOnly(withFrame(rule), month, askScope.amount ?? 0)] }, `Nur ${formatMonth(month)} geändert`)}>
+            <strong>Nur dieser Monat</strong>
+            <span>
+              {!onlyAmount ? 'Geht nur, wenn sich allein der Betrag ändert.'
+                : !due ? `Im ${formatMonth(month)} ist nichts fällig.`
+                  : `Gilt nur im ${formatMonth(month)}, danach wieder wie bisher.`}
+            </span>
+          </button>
+          <button type="button" className="auswahl" disabled={busy}
+            onClick={() => void store({ put: [changeFrom(withFrame(rule), month, askScope)] }, `Ab ${formatMonth(month)} geändert`)}>
+            <strong>Ab diesem Monat</strong>
+            <span>
+              Gilt ab {formatMonth(month)}. Frühere Monate bleiben unverändert.
+              {past && ' Achtung: Das ändert auch die Monate von dort bis heute.'}
+            </span>
+          </button>
+          {errors.save && <p className="fehler" role="alert">{errors.save}</p>}
+        </div>
+      </Sheet>
+    );
+  }
+
+  const title = target.mode === 'neu' ? 'Neuer Eintrag' : isFix ? 'Fixkosten bearbeiten' : income ? 'Einnahme bearbeiten' : 'Ausgabe bearbeiten';
+  const parsed = parseAmount(draft.amount);
+  const preview = isFix && isDate(draft.start) ? nextDue(buildRule(parsed ?? 0), today) : null;
+
+  return (
+    <Sheet
+      full
+      title={title}
+      onClose={close}
+      footer={
+        <>
+          {errors.save && <p className="fehler" role="alert">{errors.save}</p>}
+          {keypad && <Keypad value={draft.amount} onChange={(amount) => update({ amount })} />}
+          <button type="submit" form="eintrag" className="knopf breit" disabled={busy}>Speichern</button>
+        </>
+      }
+    >
+      <form
+        id="eintrag"
+        noValidate
+        autoComplete="off"
+        onFocus={onFocus}
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        {target.mode === 'neu' && (
+          <Segmented label="Art" value={draft.kind} onChange={(kind) => update({ kind })}
+            options={[['ausgabe', 'Ausgabe'], ['einnahme', 'Einnahme']]} />
+        )}
+
+        <div className="betrag-feld">
+          <label htmlFor="betrag" className="nur-vorlesen">Betrag in Euro</label>
+          <input
+            ref={amountRef} id="betrag" data-autofocus inputMode={isTouch ? 'none' : 'decimal'} placeholder="0,00"
+            value={draft.amount} onChange={(e) => update({ amount: e.target.value })}
+            aria-invalid={Boolean(errors.amount)} aria-describedby={errors.amount ? 'betrag-fehler' : undefined}
+          />
+          <span aria-hidden="true">€</span>
+        </div>
+        {errors.amount && <p id="betrag-fehler" className="fehler mittig" role="alert">{errors.amount}</p>}
+
+        {!income && (
+          <fieldset className="kategorien">
+            <legend className="nur-vorlesen">Kategorie</legend>
+            {errors.category && <p className="fehler" role="alert">{errors.category}</p>}
+            <div className="kategorie-raster">
+              {categories.map((c) => (
+                <button key={c.id} type="button" className="kategorie" aria-pressed={c.id === draft.categoryId} onClick={() => pickCategory(c)}>
+                  <CategoryIcon icon={c.icon} color={c.color} />
+                  <span>{c.name}</span>
+                </button>
+              ))}
+            </div>
+            {draft.categoryId && CATEGORY_HINTS[draft.categoryId] && <p className="feld-hinweis">{CATEGORY_HINTS[draft.categoryId]}</p>}
+          </fieldset>
+        )}
+
+        {!income && (
+          <Segmented label="Einmalig oder Fixkosten" value={isFix ? 'fix' : 'einmalig'}
+            onChange={(v) => update({ fix: v === 'fix', fixTouched: true })}
+            options={[['einmalig', 'Einmalig'], ['fix', 'Fixkosten']]} />
+        )}
+        {rule && !isFix && (
+          <p className="feld-hinweis">Beim Speichern enden die Fixkosten vor {formatMonth(month)}. Für diesen Monat entsteht eine einmalige Ausgabe.</p>
+        )}
+
+        {!isFix && (
+          <div className="feld-paar">
+            <Field label="Datum" error={errors.date}>
+              {(id) => <input id={id} type="date" value={draft.date} onChange={(e) => update({ date: e.target.value })} />}
+            </Field>
+            <Field label={income ? 'Bezeichnung (optional)' : 'Notiz (optional)'}>
+              {(id) => <input id={id} type="text" maxLength={120} value={draft.note} onChange={(e) => update({ note: e.target.value })} />}
+            </Field>
+          </div>
+        )}
+
+        {isFix && (
+          <>
+            <Field label="Bezeichnung">
+              {(id) => <input id={id} type="text" maxLength={120} placeholder={category?.name ?? 'z. B. Handyvertrag'} value={draft.note} onChange={(e) => update({ note: e.target.value })} />}
+            </Field>
+            <div className="feld-paar">
+              <Field label="Rhythmus">
+                {(id) => (
+                  <select id={id} value={draft.interval} onChange={(e) => update({ interval: Number(e.target.value) as Interval, intervalTouched: true })}>
+                    {INTERVALS.map((i) => <option key={i} value={i}>{INTERVAL_LABEL[i]}</option>)}
+                  </select>
+                )}
+              </Field>
+              <Field label="Fälligkeitstag">
+                {(id) => (
+                  <select id={id} value={draft.dueDay} onChange={(e) => update({ dueDay: Number(e.target.value) })}>
+                    {Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{i + 1}. des Monats</option>)}
+                  </select>
+                )}
+              </Field>
+            </div>
+            {draft.interval > 1 && (
+              <Field label={rule ? 'Fällig im' : 'Erstmals fällig im'} hint={`Danach ${INTERVAL_LABEL[draft.interval]}.`}>
+                {(id) => {
+                  return (
+                    <select id={id} value={anchor} onChange={(e) => update({ anchor: e.target.value })}>
+                      {anchors.map((m) => <option key={m} value={m}>{formatMonth(m)}</option>)}
+                    </select>
+                  );
+                }}
+              </Field>
+            )}
+            <div className="feld-paar">
+              <Field label="Beginn" error={errors.date} hint={rule && draft.start !== rule.start ? 'Ein neuer Beginn gilt auch rückwirkend.' : undefined}>
+                {(id) => <input id={id} type="date" value={draft.start} onChange={(e) => update({ start: e.target.value })} />}
+              </Field>
+              <Field label="Ende (optional)" error={errors.end}>
+                {(id) => <input id={id} type="date" value={draft.end} onChange={(e) => update({ end: e.target.value })} />}
+              </Field>
+            </div>
+            {!rule && preview && <p className="feld-hinweis">Nächste Fälligkeit: {formatDate(preview)}</p>}
+          </>
+        )}
+      </form>
+
+      {rule && isFix && (
+        <RuleActions rule={rule} month={month} thisMonth={monthOf(today)} onStore={store} onConfirm={setConfirm} />
+      )}
+      {entry && (
+        <button type="button" className="knopf leise gefahr-text breit" disabled={busy}
+          onClick={() => void store({ del: [entry.id] }, income ? 'Einnahme gelöscht' : 'Ausgabe gelöscht')}>
+          {income ? 'Einnahme löschen' : 'Ausgabe löschen'}
+        </button>
+      )}
+      {rule && confirm === 'beenden' && (
+        <Confirm title="Fixkosten beenden?" action="Beenden" onClose={() => setConfirm(null)}
+          text={`„${rule.name}“ zählt ab ${formatMonth(month)} nicht mehr. Frühere Monate bleiben unverändert.`}
+          onConfirm={() => {
+            const ended = endBefore(rule, month);
+            void store(ended ? { put: [ended] } : { del: [rule.id] }, 'Fixkosten beendet');
+          }} />
+      )}
+      {rule && confirm === 'loeschen' && (
+        <Confirm title="Komplett löschen?" action="Löschen" danger onClose={() => setConfirm(null)}
+          text={`„${rule.name}“ verschwindet auch aus allen vergangenen Monaten. Soll die Vergangenheit bleiben, wähle stattdessen „Beenden“.`}
+          onConfirm={() => void store({ del: [rule.id] }, 'Fixkosten gelöscht')} />
+      )}
+    </Sheet>
+  );
+}
+
+function RuleActions({ rule, month, thisMonth, onStore, onConfirm }: {
+  rule: Rule; month: MonthStr; thisMonth: MonthStr;
+  onStore: (c: Change, message: string) => Promise<void>;
+  onConfirm: (what: 'beenden' | 'loeschen') => void;
+}) {
+  const override = rule.overrides[month];
+  return (
+    <div className="regel-extras">
+      <h3 className="zwischentitel">Betragsverlauf</h3>
+      <ul className="verlauf">
+        {rule.versions.map((v) => (
+          <li key={v.from}>
+            <span>ab {formatMonth(v.from)}</span>
+            <Amount cents={v.amount} />
+            {v.from > thisMonth && rule.versions.length > 1 && v !== rule.versions[0] && (
+              <button type="button" className="text-knopf" onClick={() => void onStore({ put: [removeVersion(rule, v.from)] }, 'Geplante Änderung entfernt')}>
+                Entfernen
+              </button>
+            )}
+          </li>
+        ))}
+        {Object.entries(rule.overrides).sort(([a], [b]) => (a < b ? -1 : 1)).map(([m, o]) => (
+          <li key={m}>
+            <span>nur {formatMonth(m)}</span>
+            {o.skipped ? <span>ausgesetzt</span> : <Amount cents={o.amount ?? 0} />}
+          </li>
+        ))}
+      </ul>
+      <div className="stapel">
+        {override ? (
+          <button type="button" className="knopf leise" onClick={() => void onStore({ put: [clearOverride(rule, month)] }, 'Abweichung entfernt')}>
+            Abweichung im {formatMonth(month)} entfernen
+          </button>
+        ) : dueDate(rule, month) && (
+          <button type="button" className="knopf leise" onClick={() => void onStore({ put: [skipMonth(rule, month)] }, `Im ${formatMonth(month)} ausgesetzt`)}>
+            Im {formatMonth(month)} aussetzen
+          </button>
+        )}
+        <button type="button" className="knopf leise" onClick={() => onConfirm('beenden')}>Ab {formatMonth(month)} beenden</button>
+        <button type="button" className="knopf leise gefahr-text" onClick={() => onConfirm('loeschen')}>Komplett löschen</button>
+      </div>
+    </div>
+  );
+}
+
+/** Eigene Zahlentastatur: immer mit Komma, große Tasten im Daumenbereich. */
+function Keypad({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const press = (key: string) => {
+    if (key === 'zurueck') return onChange(value.slice(0, -1));
+    if (key === ',' && value.includes(',')) return;
+    if (/,\d\d$/.test(value) || value.length >= 12) return;
+    onChange(key === ',' && value === '' ? '0,' : value + key);
+  };
+  return (
+    <div className="tastatur" role="group" aria-label="Zahlentastatur">
+      {['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'zurueck'].map((key) => (
+        <button key={key} type="button" aria-label={key === 'zurueck' ? 'Letzte Ziffer löschen' : key === ',' ? 'Komma' : key}
+          onPointerDown={(e) => e.preventDefault()} onClick={() => press(key)}>
+          {key === 'zurueck' ? <Delete size={22} aria-hidden="true" /> : key}
+        </button>
+      ))}
+    </div>
+  );
+}

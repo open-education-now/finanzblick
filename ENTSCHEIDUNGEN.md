@@ -1,0 +1,43 @@
+# Entscheidungen
+
+## Technik
+
+- **Speicherpräfix getrennt vom App-Namen.** Datenbank, Caches und Schlüssel beginnen mit `hhb-7q2x`. So lässt sich der Name ändern, ohne dass Daten verloren gehen.
+- **Relative Pfade.** Die App läuft unter jedem Repository-Namen, ohne dass etwas angepasst werden muss.
+- **Updates nur auf Knopfdruck.** Eine neue Version wartet, bis du „Aktualisieren“ antippst.
+- **Mehrere offene Fenster** gleichen sich untereinander ab.
+- **Budgets später möglich.** Jeder Datensatz hat Kennung, Typ und Zeitstempel, ein neuer Typ braucht keine neue Tabelle.
+- **Bekannte Meldungen von `npm audit`.** Vier mittlere Funde stecken in Bauwerkzeugen (`glob`/`minimatch` unter `workbox-build`). Sie sind nicht Teil der ausgelieferten App.
+
+## Rechnen
+
+- **Gehalt zählt ab dem Ersten** des Monats, einen Zahltag gibt es nicht.
+- **„Ab diesem Monat“** lässt später schon geplante Beträge stehen. Kategorie, Rhythmus und Fälligkeitstag gelten auch für diese späteren Beträge.
+- **Vergangenes korrigieren** geht nur bewusst: Wer in einem früheren Monat „Ab diesem Monat“ wählt, sieht vorher eine Warnung. Auch ein geändertes Startdatum wirkt zurück, mit Hinweis.
+- **Beenden statt löschen.** Beendete Fixkosten bleiben in alten Monaten. Vollständiges Löschen ist eine eigene, bestätigte Aktion.
+- **Kategoriefilter blendet Einnahmen aus,** denn Einnahmen haben keine Kategorie.
+
+## Sicherheit
+
+- **Kein Face ID oder Fingerabdruck.** Sauber ginge es nur, wenn das Gerät dabei einen Schlüssel liefert (WebAuthn PRF). Das ist in installierten iPhone-Apps uneinheitlich, alle GitHub-Pages-Projekte eines Kontos würden sich dieselbe Kennung teilen, und ich konnte es nicht auf einem Gerät testen. Eine reine Abfrage ohne Schlüssel wäre nur Fassade.
+- **PIN ab 6 Ziffern, Passwort ab 8, Backup-Passwort ab 10 Zeichen.** Einfache PINs wie 123456 werden abgelehnt.
+- **Grenze der PIN.** Sechs Ziffern halten Neugierige ab. Wer die Datenbank technisch kopiert, kann eine kurze PIN durchprobieren. Dagegen hilft nur ein langes Passwort. Das steht auch in der App.
+- **Wartezeit ab dem 5. Fehlversuch:** 30 Sekunden, danach jeweils doppelt so lang, höchstens 15 Minuten.
+- **Wiederherstellungscode** muss mit den letzten 4 Zeichen bestätigt werden. Vorher wird nichts gespeichert.
+- **Angefangene Einträge** überstehen die automatische Sperre, aber nur im Arbeitsspeicher.
+
+## Backup
+
+- **Backup-Passwort merken** ist möglich, verschlüsselt auf dem Gerät. Es steht nie im Backup.
+- **Jedes neue Backup wird probeweise gelesen,** bevor die App es anbietet.
+- **Zusammenführen:** Die neuere Fassung gewinnt. Gleichnamige Kategorien werden vereint, identische Fixkosten übersprungen, ähnliche gemeldet, Gehaltsverläufe zusammengelegt. Einträge, die du nach dem Backup gelöscht hast, können dabei zurückkommen.
+- **Beschädigte Datensätze** werden gemeldet und nie gelöscht.
+- **CSV:** Ausgaben sind negativ. Texte, die Excel als Formel ausführen könnte, werden entschärft.
+
+## Gestaltung
+
+- **„Berichte“ in der Navigation,** weil „Zusammenfassungen“ bei 360 px nicht passt. Der Seitentitel bleibt.
+- **Kategorie heißt „GEZ“,** der Hinweis im Formular nennt den Rundfunkbeitrag.
+- **Kreisdiagramm in fester Reihenfolge.** Segmente springen nicht, und benachbarte Farben bleiben auch bei Farbfehlsichtigkeit unterscheidbar (rechnerisch geprüft). Die Legende ist nach Betrag sortiert. Anteile unter 2 % sind im Kreis zusammengefasst, in der Legende stehen sie einzeln.
+- **Eigene Zahlentastatur auf Touch-Geräten.** Das Komma ist immer da, und keine Systemtastatur verdeckt das Formular.
+- **Schrift Figtree,** im Projekt enthalten, mit gleich breiten Ziffern.
