@@ -23,7 +23,7 @@ export function writeLocal(name: string, value: string): void {
 }
 
 export function clearLocal(): void {
-  for (const name of ['design', 'farben', 'pin-art', 'widget', 'widget-tag']) localStorage.removeItem(storageKey(name));
+  for (const name of ['design', 'farben', 'pin-art']) localStorage.removeItem(storageKey(name));
 }
 
 const dark = window.matchMedia('(prefers-color-scheme: dark)');
@@ -63,6 +63,12 @@ export function setScheme(next: Scheme): void {
 }
 
 export function startTheme(): void {
+  // Reste des entfernten iPhone-Widgets aufräumen.
+  try {
+    for (const name of ['widget', 'widget-tag']) localStorage.removeItem(storageKey(name));
+  } catch {
+    // Ohne localStorage gibt es nichts aufzuräumen.
+  }
   theme = (readLocal('design') as Theme | null) ?? 'system';
   const [, hue, pair] = /^(\d{1,3})-(ton|komplementaer)$/.exec(readLocal('farben') ?? '') ?? [];
   if (hue && pair) scheme = { hue: Number(hue) % 360, pair: pair as Scheme['pair'] };

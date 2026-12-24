@@ -4,11 +4,9 @@ import type { Change, Store } from './data/store.ts';
 import { STANDARD_SCHEME } from './domain/colors.ts';
 import { monthOf } from './domain/dates.ts';
 import type { AppData } from './domain/types.ts';
-import { isExpenseOn } from './domain/widget.ts';
 import { AppContext, type AppContextValue, type EditorTarget, targetFor, useToday } from './state/app.ts';
 import { requestPersistence, setScheme, setTheme } from './state/device.ts';
 import { useRoute } from './state/router.ts';
-import { reportExpense } from './state/widget.ts';
 import { Editor, hasPendingDraft } from './ui/Editor.tsx';
 import { SalaryEditor } from './ui/SalaryEditor.tsx';
 import { Expenses } from './views/Expenses.tsx';
@@ -97,7 +95,6 @@ function Unlocked({ store, data, damaged }: { store: Store; data: AppData; damag
     save: async (change, message) => {
       try {
         show(message, await store.commit(change));
-        if (change.put?.some((r) => isExpenseOn(r, today))) reportExpense(today);
         return true;
       } catch (error) {
         console.error(error);

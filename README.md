@@ -32,10 +32,6 @@ Die App ist für eine Person gedacht. Sie verbindet sich nicht mit deiner Bank u
 
 Bei der Einrichtung legst du eine PIN fest und bekommst einen Wiederherstellungscode. Danach führt dich ein kurzer Rundgang durch die App.
 
-### Widget für das iPhone
-
-Ein Widget erinnert dich jeden Tag daran, deine Ausgaben einzutragen, und wechselt nach dem ersten Eintrag auf erledigt. Es braucht die kostenlose App [Scriptable](https://apps.apple.com/de/app/scriptable/id1405459188), weil Web-Apps auf dem iPhone kein eigenes Widget anlegen dürfen. Die Anleitung steht in der App unter **Einstellungen → Widget für den Homebildschirm**. Für Android gibt es noch kein Widget.
-
 ### Damit nichts verloren geht
 
 - **Wiederherstellungscode und Backup-Passwort aufschreiben.** Ohne PIN, Code und Backup kann niemand die Daten retten.
@@ -54,7 +50,7 @@ Ein Widget erinnert dich jeden Tag daran, deine Ausgaben einzutragen, und wechse
 | Einnahmen | Gehalt und sonstige Einnahmen |
 | Fixkosten | Wiederkehrende Kosten mit Rhythmus und Fälligkeit |
 | Berichte | Auswertungen für Tag, Monat, Jahr oder eigenen Zeitraum |
-| Einstellungen | Farben, Backup, Kategorien, PIN und Sperre, Widget, CSV-Export |
+| Einstellungen | Farben, Backup, Kategorien, PIN und Sperre, CSV-Export |
 
 ### Technik
 
@@ -66,7 +62,6 @@ Finanzblick ist eine Web-App (PWA) aus React und TypeScript, gebaut mit Vite. Na
 | `src/data/` | Verschlüsselung, Datenbank im Browser, Backup, CSV |
 | `src/state/` | Navigation, Updates, Geräteeigenschaften |
 | `src/ui/`, `src/views/` | Bausteine und Seiten |
-| `src/widget/` | Script für das iPhone-Widget |
 | `tests/`, `e2e/` | Unit-Tests und Bedientests |
 
 Alle Einträge sind mit einem Schlüssel verschlüsselt, den nur deine PIN oder dein Wiederherstellungscode öffnet. Mehr dazu in [ENTSCHEIDUNGEN.md](ENTSCHEIDUNGEN.md), Regeln für die Entwicklung in [CLAUDE.md](CLAUDE.md).

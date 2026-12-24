@@ -8,7 +8,7 @@ import { COLORS } from '../domain/defaults.ts';
 import { INTERVAL_LABEL, INTERVALS } from '../domain/rules.ts';
 import type { Category, Interval, Preset, Theme } from '../domain/types.ts';
 import { useApp } from '../state/app.ts';
-import { clearLocal, isIos, requestPersistence, setTheme, type StorageStatus } from '../state/device.ts';
+import { clearLocal, requestPersistence, setTheme, type StorageStatus } from '../state/device.ts';
 import { CATEGORY_ICONS, CategoryIcon } from '../ui/icons.tsx';
 import { Field, Head, Section, Segmented } from '../ui/parts.tsx';
 import { NewSecret, PinField, RecoveryCode, rememberSecretKind } from '../ui/Secret.tsx';
@@ -17,7 +17,6 @@ import { ColorPage } from './Colors.tsx';
 import { BackupPage, download, fileName } from './Backup.tsx';
 import { InstallGuide } from './Install.tsx';
 import { backupDate } from './Overview.tsx';
-import { WidgetPage } from './Widget.tsx';
 
 function LinkRow({ href, title, sub }: { href: string; title: string; sub?: ReactNode }) {
   return (
@@ -42,7 +41,6 @@ export function Settings({ page }: { page?: string }) {
     case 'farben': return <ColorPage />;
     case 'kategorien': return <Categories />;
     case 'sicherheit': return <Security />;
-    case 'widget': return <WidgetPage />;
     case 'installation':
       return <><Head title="Installation" back="#/einstellungen" /><main className="inhalt"><section className="block"><InstallGuide /></section></main></>;
     default: return <Main />;
@@ -74,7 +72,6 @@ function Main() {
             <LinkRow href="#/einstellungen/kategorien" title="Kategorien" sub="Hinzufügen, umbenennen, sortieren" />
             <LinkRow href="#/einstellungen/sicherheit" title="PIN und Sperre" sub="PIN ändern, automatische Sperre, Code" />
             <LinkRow href="#/einstellungen/installation" title="Auf dem Homebildschirm installieren" />
-            {isIos && <LinkRow href="#/einstellungen/widget" title="Widget für den Homebildschirm" sub="Erinnert dich an deine Ausgaben" />}
             <li>
               <button type="button" className="zeile" onClick={() => void store.updateSettings({ tour: true })}>
                 <span className="zeile-text"><span className="zeile-titel">Einweisung</span><span className="zeile-sub">Kurzer Rundgang durch die App</span></span>
