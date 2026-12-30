@@ -1,9 +1,9 @@
 # Stand
 
 - **Phase:** 4, Ausbau
-- **Veröffentlicht:** alles bis zum Rundgang, dazu das neue README
-- **In Arbeit:** Budgets je Kategorie und einstellbarer Monatsbeginn, gebaut, noch nicht veröffentlicht
-- **Nächster Schritt:** Freigabe zum Veröffentlichen, danach Probelauf auf dem Handy
+- **Veröffentlicht:** alles, zuletzt Budgets je Kategorie, Fixkosten-Schalter und einstellbarer Monatsbeginn (31.12.2026)
+- **In Arbeit:** nichts
+- **Nächster Schritt:** Probelauf auf dem Handy
 
 ## Offen
 
