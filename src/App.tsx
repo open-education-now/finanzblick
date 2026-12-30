@@ -4,6 +4,7 @@ import type { Change, Store } from './data/store.ts';
 import { STANDARD_SCHEME } from './domain/colors.ts';
 import { periodOf } from './domain/dates.ts';
 import { monthStartOf } from './domain/posten.ts';
+import { fitRule } from './domain/rules.ts';
 import type { AppData } from './domain/types.ts';
 import { AppContext, type AppContextValue, type EditorTarget, targetFor, useToday } from './state/app.ts';
 import { requestPersistence, setScheme, setTheme } from './state/device.ts';
@@ -69,10 +70,11 @@ const TABS = [
   ['berichte', 'Berichte', ChartColumn],
 ] as const;
 
-function Unlocked({ store, data, damaged }: { store: Store; data: AppData; damaged: number }) {
+function Unlocked({ store, data: stored, damaged }: { store: Store; data: AppData; damaged: number }) {
   const route = useRoute();
   const today = useToday();
-  const monthStart = monthStartOf(data);
+  const monthStart = monthStartOf(stored);
+  const data = useMemo(() => ({ ...stored, rules: stored.rules.map((r) => fitRule(r, monthStart)) }), [stored, monthStart]);
   const thisMonth = periodOf(today, monthStart);
   const [month, setMonth] = useState(thisMonth);
   // Ein anderer Beginn teilt die Monate neu ein, deshalb zurück zum laufenden.

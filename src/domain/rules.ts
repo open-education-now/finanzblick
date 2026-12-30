@@ -265,7 +265,7 @@ export function movePayday(rule: Rule, from: number, to: number): Rule {
     return { ...v, dueDay, shift: shiftTo(v.from, dayInPeriod(period, dueDay, to)) };
   });
   const [first] = versions;
-  return { ...rule, versions, start: first ? firstDay(addMonths(first.from, first.shift ?? 0)) : rule.start };
+  return marked({ ...rule, versions, start: first ? firstDay(addMonths(first.from, first.shift ?? 0)) : rule.start }, to);
 }
 
 /**
@@ -301,6 +301,17 @@ export function changeStart(rule: Rule, from: number, to: number): Rule {
     next.end = dateFor(next, last) > end ? dateFor(next, last) : after <= end ? addDays(after, -1) : end;
   }
   return next;
+}
+
+const marked = ({ monthStart: _old, ...rule }: Rule, start: number): Rule => (start === 1 ? rule : { ...rule, monthStart: start });
+
+/**
+ * Die Regel, wie sie beim Monatsbeginn `start` gilt. Immer aus der gespeicherten Fassung berechnet und beim Umstellen nicht
+ * gespeichert: So hängt nichts von früheren Umstellungen ab, und die Regel gilt beim Zusammenführen nicht als neuer.
+ */
+export function fitRule(rule: Rule, start: number): Rule {
+  const from = rule.monthStart ?? 1;
+  return from === start ? rule : marked(changeStart(rule, from, start), start);
 }
 
 /** Führt jede Fassung und Abweichung des Gehalts unter dem Zeitraum, in dem die Zahlung liegt. Die Zahlungen bleiben gleich. */

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { formatDate, formatMonth, MAX_MONTH_START, periodEnd, periodOf, periodStart } from '../domain/dates.ts';
-import { changeStart, dueMonth, followsStart, movePayday, versionFor } from '../domain/rules.ts';
+import { dueMonth, followsStart, movePayday, versionFor } from '../domain/rules.ts';
 import type { Rec } from '../domain/types.ts';
 import { useApp } from '../state/app.ts';
 import { Field, Head, Section } from '../ui/parts.tsx';
@@ -18,10 +18,7 @@ export function MonthStartPage() {
 
   const submit = async () => {
     const put: Rec[] = [{ ...data.settings, monthStart: day }];
-    for (const rule of data.rules) {
-      const next = rule === salary && canMove && move ? movePayday(rule, monthStart, day) : changeStart(rule, monthStart, day);
-      if (next !== rule) put.push(next);
-    }
+    if (salary && canMove && move) put.push(movePayday(salary, monthStart, day));
     setError(!(await save({ put }, day === 1 ? 'Monat beginnt am 1.' : `Monat beginnt am ${day}.`)));
   };
 

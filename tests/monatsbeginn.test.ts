@@ -4,7 +4,7 @@ import { budgetFor, budgetsOf, setBudget } from '../src/domain/budget.ts';
 import { addDays, addMonths, monthsBetween, periodEnd, periodOf, periodStart } from '../src/domain/dates.ts';
 import { mergeRecords } from '../src/domain/merge.ts';
 import { figures, NO_FILTER, postenBetween, postenOfMonth, previousYear, yearMonths } from '../src/domain/posten.ts';
-import { changeOnly, changeStart, editFrom, endBefore, hasEnded, firstMonth, versionFor, dueMonth, changeInPeriod, movePayday, nextDue, occurrence, occurrenceIn, setSalaryFrom, averagePerMonth } from '../src/domain/rules.ts';
+import { changeOnly, changeStart, fitRule, editFrom, endBefore, hasEnded, firstMonth, versionFor, dueMonth, changeInPeriod, movePayday, nextDue, occurrence, occurrenceIn, setSalaryFrom, averagePerMonth } from '../src/domain/rules.ts';
 import type { AppData, Rule } from '../src/domain/types.ts';
 import { isRecord } from '../src/domain/validate.ts';
 import { buy, data, fix, salary } from './helpers.ts';
@@ -280,10 +280,26 @@ describe('Beginn umstellen, nachdem ein Fälligkeitstag geändert wurde', () => 
   });
   it('Zusammenführen: Fixkosten von einem Gerät mit anderem Beginn zählen je Monat einmal', () => {
     const mine = data([fix('Miete', 80000)]);
-    const theirs = changeInPeriod(mine.rules[0]!, '2027-03', 26, { dueDay: 28 });
+    const theirs = changeInPeriod(fitRule(mine.rules[0]!, 26), '2027-03', 26, { dueDay: 28 });
     const other = { ...from(mine, 26).settings, updatedAt: 9 };
     const { put } = mergeRecords([mine.settings, ...mine.rules], [other, { ...theirs, updatedAt: 9 }]);
-    expect(perPeriod(put[0] as Rule, 1).slice(1)).toEqual(months.slice(1).map(() => [80000]));
+    expect(perPeriod(fitRule(put[0] as Rule, 1), 1).slice(1)).toEqual(months.slice(1).map(() => [80000]));
+    // Umgekehrt, und beim zweiten Mal gibt es nichts mehr zu tun.
+    expect(mergeRecords([mine.settings, ...put], [other, { ...theirs, updatedAt: 9 }]).put).toEqual([]);
+    const back = mergeRecords([other, { ...theirs, updatedAt: 9 }], [mine.settings, { ...fix('Miete', 1), id: theirs.id, updatedAt: 1 }]);
+    expect(back.put).toEqual([]);
+  });
+  it('gleiche Fixkosten werden auch bei verschiedenem Beginn erkannt', () => {
+    const mine = data([changeInPeriod(fix('Miete', 80000), '2027-03', 1, { dueDay: 26 })]);
+    const twin = { ...fitRule(mine.rules[0]!, 26), id: '20000000-0000-4000-8000-000000000001' };
+    expect(isRecord(twin)).toBe(true);
+    expect(isRecord({ ...twin, monthStart: 29 })).toBe(false);
+    expect(mergeRecords([mine.settings, ...mine.rules], [from(mine, 26).settings, twin]).put).toEqual([]);
+  });
+  it('zurück auf dem Ausgangstag gilt genau die gespeicherte Regel, egal wie umgestellt wurde', () => {
+    const rule = changeOnly(changeInPeriod(fix('Miete', 80000), '2027-03', 1, { dueDay: 28 }), '2027-04', 5000);
+    for (const start of [26, 10, 15, 16]) expect(perPeriod(fitRule(rule, start), start)).toEqual(perPeriod(rule, 1));
+    expect(fitRule(rule, 1)).toBe(rule);
   });
 });
 

@@ -173,6 +173,7 @@ test('Zahltag und Fälligkeitstag geändert, danach Beginn umgestellt: nichts fe
   await page.goto('./#/einnahmen/gehalt');
   await page.locator('main').getByRole('button', { name: /^März/ }).click();
   await page.getByLabel('Zahltag').selectOption('26');
+  await page.getByLabel('Betrag (netto)').fill('2600');
   await page.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await page.goto('./#/fixkosten');
@@ -184,14 +185,15 @@ test('Zahltag und Fälligkeitstag geändert, danach Beginn umgestellt: nichts fe
   for (const day of ['26', '10', '1']) {
     await beginOn(page, day);
     await page.goto('./#/uebersicht');
-    for (const step of ['Vorheriger Monat', 'Nächster Monat', 'Nächster Monat', 'Vorheriger Monat']) {
-      await expect(left(page)).toHaveText(euro('1.700,00'));
+    // Verschiedene Beträge zeigen, ob eine Zahlung in einen anderen Monat gerutscht ist.
+    for (const [amount, step] of [['1.800,00', 'Vorheriger Monat'], ['1.700,00', 'Nächster Monat'], ['1.800,00', 'Nächster Monat'], ['1.800,00', 'Vorheriger Monat']] as const) {
+      await expect(left(page)).toHaveText(euro(amount));
       await page.getByRole('button', { name: step }).click();
     }
   }
   await page.reload();
   await unlock(page, PIN);
-  await expect(left(page)).toHaveText(euro('1.700,00'));
+  await expect(left(page)).toHaveText(euro('1.800,00'));
   await expect(page.getByText(/nicht lesbar/)).toHaveCount(0);
 });
 

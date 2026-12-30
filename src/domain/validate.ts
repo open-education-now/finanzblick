@@ -10,6 +10,7 @@ const MAX_SHIFT = 1200;
 
 const isTime = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 const isCount = (v: unknown) => Number.isSafeInteger(v) && (v as number) >= 0;
+const isMonthStart = (v: unknown) => isCount(v) && (v as number) >= 1 && (v as number) <= MAX_MONTH_START;
 const isId = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/.test(v);
 const oneOf = (v: unknown, ...options: unknown[]) => options.includes(v);
 const isRef = (v: unknown) => v === null || isId(v);
@@ -63,6 +64,7 @@ export function isRecord(r: unknown): r is Rec {
         oneOf(r.kind, 'fix', 'gehalt') && isStr(r.name, 120) && isDate(r.start) &&
         (r.end === null || isDate(r.end)) &&
         froms.every((f, i) => i === 0 || f > (froms[i - 1] ?? '')) &&
+        (r.monthStart === undefined || isMonthStart(r.monthStart)) &&
         isObj(r.overrides) && Object.entries(r.overrides).every(isOverride)
       );
     }
@@ -72,7 +74,7 @@ export function isRecord(r: unknown): r is Rec {
         (r.lastBackupAt === null || isTime(r.lastBackupAt)) &&
         (r.backupPassword === null || isStr(r.backupPassword)) && typeof r.onboarded === 'boolean' &&
         (r.tour === undefined || typeof r.tour === 'boolean') &&
-        (r.monthStart === undefined || (isCount(r.monthStart) && (r.monthStart as number) >= 1 && (r.monthStart as number) <= MAX_MONTH_START))
+        (r.monthStart === undefined || isMonthStart(r.monthStart))
       );
     default:
       return false;

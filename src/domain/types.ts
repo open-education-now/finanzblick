@@ -89,6 +89,8 @@ export interface Rule extends Base {
   /** Aufsteigend nach `from`, mindestens eine. */
   versions: RuleVersion[];
   overrides: Record<MonthStr, RuleOverride>;
+  /** Monatsbeginn, unter dem die Regel zuletzt geändert wurde. Fehlt: am 1. Umgerechnet wird erst beim Anzeigen, siehe `fitRule`. */
+  monthStart?: number;
 }
 
 export interface Settings extends Base {
