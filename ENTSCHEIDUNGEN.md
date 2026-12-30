@@ -89,3 +89,6 @@
 - **Jede Zahlung gehört fest zu einem Monat.** Die Regel merkt sich, ob das Datum im Kalendermonat davor oder danach liegt (`shift`). So fällt beim Ändern des Fälligkeitstags keine Zahlung aus und keine zählt doppelt.
 - **Wochenenden spielen keine Rolle.** Das Gehalt zählt immer zum eingetragenen Zahltag, auch wenn es früher ankommt.
 - **Beim Zusammenführen bleibt der eigene Monatsbeginn,** wie alle Einstellungen. Ein Gehalt, das im Backup am dortigen Monatsbeginn kommt, wechselt auf den eigenen. „Ersetzen“ übernimmt den Beginn aus dem Backup.
+- **Beginn und Ende einer Regel wandern beim neuen Fälligkeitstag mit.** So geht weder die erste noch die letzte Zahlung verloren.
+- **Gehälter werden nach Zeiträumen zusammengeführt.** Jeder Zeitraum hat danach genau ein Gehalt.
+- **Die App prüft jeden Eintrag vor dem Speichern.** Was sie beim nächsten Start nicht lesen könnte, wird nicht geschrieben, die Eingabe bleibt offen.

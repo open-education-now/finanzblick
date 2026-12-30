@@ -1,6 +1,7 @@
 import { CATALOG, SALARY_ID } from './defaults.ts';
 import { mergeBudgets } from './budget.ts';
-import { followsStart, movePayday } from './rules.ts';
+import { followsStart, movePayday, salaryByPeriod } from './rules.ts';
+import { addMonths, firstDay } from './dates.ts';
 import type { Category, Rec, Rule } from './types.ts';
 
 export interface MergeResult {
@@ -34,17 +35,23 @@ function content(r: Rule): string {
 /**
  * Das Gehalt gibt es nur einmal. Beide Verläufe werden vereinigt, damit ein neu
  * eingetragenes Gehalt die früheren Monate aus dem Backup nicht verdrängt.
+ * Verglichen wird nach Zeiträumen. So bekommt jeder genau ein Gehalt, auch wenn die Zahltage verschieden sind.
  */
-function mergeSalary(a: Rule, b: Rule): Rule {
+function mergeSalary(mine: Rule, theirs: Rule, start: number): Rule {
+  const a = salaryByPeriod(mine, start);
+  const b = salaryByPeriod(theirs, start);
   const [older, newer] = a.updatedAt <= b.updatedAt ? [a, b] : [b, a];
   const versions = new Map([...older.versions, ...newer.versions].map((v) => [v.from, v]));
-  return {
+  const sorted = [...versions.values()].sort((x, y) => (x.from < y.from ? -1 : 1));
+  const [first] = sorted;
+  const merged: Rule = {
     ...newer,
-    start: older.start < newer.start ? older.start : newer.start,
-    versions: [...versions.values()].sort((x, y) => (x.from < y.from ? -1 : 1)),
+    start: first ? firstDay(addMonths(first.from, first.shift ?? 0)) : newer.start,
+    versions: sorted,
     overrides: { ...older.overrides, ...newer.overrides },
     createdAt: Math.min(a.createdAt, b.createdAt),
   };
+  return stable({ ...merged, start: a.start }) === stable(a) ? mine : merged;
 }
 
 /**
@@ -120,7 +127,7 @@ export function mergeRecords(local: Rec[], incoming: Rec[]): MergeResult {
       continue;
     }
     if (r.type === 'category' && mine.type === 'category') r = mergeCategory(mine, r);
-    else if (r.id === SALARY_ID && r.type === 'rule' && mine.type === 'rule') r = mergeSalary(mine, followsStart(mine, start) ? fitted(r) : r);
+    else if (r.id === SALARY_ID && r.type === 'rule' && mine.type === 'rule') r = mergeSalary(mine, fitted(r), start);
     else if (r.updatedAt <= mine.updatedAt) continue;
     if (stable(r) !== stable(mine)) {
       result.put.push(r);

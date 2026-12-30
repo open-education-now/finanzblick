@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { newSalary } from '../src/ui/SalaryEditor.tsx';
 import { budgetsOf } from '../src/domain/budget.ts';
 import { addDays, addMonths, monthsBetween, periodEnd, periodOf, periodStart } from '../src/domain/dates.ts';
 import { mergeRecords } from '../src/domain/merge.ts';
 import { figures, NO_FILTER, postenBetween, postenOfMonth, previousYear, yearMonths } from '../src/domain/posten.ts';
-import { changeOnly, dueMonth, changeInPeriod, movePayday, nextDue, occurrence, occurrenceIn, setSalaryFrom, averagePerMonth } from '../src/domain/rules.ts';
+import { changeOnly, editFrom, endBefore, hasEnded, firstMonth, versionFor, dueMonth, changeInPeriod, movePayday, nextDue, occurrence, occurrenceIn, setSalaryFrom, averagePerMonth } from '../src/domain/rules.ts';
 import type { AppData, Rule } from '../src/domain/types.ts';
 import { isRecord } from '../src/domain/validate.ts';
 import { buy, data, fix, salary } from './helpers.ts';
@@ -78,7 +79,7 @@ describe('Zahltag umstellen', () => {
       expect(list[0]?.date).toBe(periodStart(m, start));
     }
     // Ein älteres Backup bringt den 1. nicht zurück.
-    expect(mergeRecords([{ ...moved, updatedAt: 9 }], [old]).put).toEqual([]);
+    expect(mergeRecords([{ ...data([]).settings, monthStart: start }, { ...moved, updatedAt: 9 }], [data([]).settings, old]).put).toEqual([]);
   });
   it('Gehaltsänderung ab einem Zeitraum trifft genau diesen und die folgenden', () => {
     const pay = on(salary(250000), 26);
@@ -138,5 +139,91 @@ describe('Fälligkeitstag bei verschobenem Beginn ändern', () => {
     const rule = fix('Strom', 120000, { interval: 12, anchor: '2026-12', dueDay: 28, start: '2026-01-01', end: '2027-06-30' });
     expect(averagePerMonth([rule], 2027, 26)).toBe(10000);
     expect(figures(yearMonths(from(data([rule]), 26), 2027, '2027-03-20', NO_FILTER).flatMap((m) => m.posten)).fixed).toBe(120000);
+  });
+});
+
+describe('Beginn und Ende einer Regel wandern mit', () => {
+  const sums = (r: Rule, start: number, a: string, b: string) =>
+    monthsBetween(a, b).map((m) => postenOfMonth(from(data([r]), start), m, '2027-03-20').reduce((x, p) => x + p.amount, 0));
+  const change = (r: Rule, period: string, start: number, dueDay: number) => {
+    const next = editFrom(r, dueMonth(r, period, start), start, { dueDay }, r);
+    expect(isRecord(next)).toBe(true);
+    return next;
+  };
+  it('mehrmals im ersten Monat geändert: gültig und jede Zahlung bleibt', () => {
+    const pay = movePayday(salary(250000, '2027-03'), 1, 26);
+    const back = setSalaryFrom(pay, '2027-03', 250000, 1, 26);
+    expect(isRecord(back)).toBe(true);
+    expect(sums(back, 26, '2027-02', '2027-04')).toEqual([0, 250000, 250000]);
+    const rent = change(change(fix('Miete', 800), '2027-01', 26, 28), '2027-01', 26, 3);
+    expect(sums(rent, 26, '2026-12', '2027-02')).toEqual([0, 800, 800]);
+    const same = change(change(fix('Miete', 800), '2026-12', 10, 20), '2026-12', 10, 15);
+    expect(sums(same, 10, '2026-11', '2027-01')).toEqual([0, 800, 800]);
+  });
+  it('erneutes Speichern ohne Änderung am Beginn erzeugt keine Zahlung davor', () => {
+    const rent = change(fix('Miete', 800, { dueDay: 28 }), '2027-02', 26, 1);
+    const saved = editFrom(rent, dueMonth(rent, '2027-03', 26), 26, { amount: 900 }, rent);
+    expect(sums(saved, 26, '2027-01', '2027-04')).toEqual([0, 800, 900, 900]);
+  });
+  it('beendete Fixkosten behalten ihre letzte Zahlung', () => {
+    const rent = fix('Miete', 800, { dueDay: 20 });
+    const ended = endBefore(rent, dueMonth(rent, '2027-06', 10))!;
+    expect(sums(ended, 10, '2027-04', '2027-07')).toEqual([800, 800, 0, 0]);
+    expect(sums(change(ended, '2027-04', 10, 5), 10, '2027-03', '2027-07')).toEqual([800, 800, 800, 0, 0]);
+    const first = fix('Miete', 800);
+    const over = endBefore(first, dueMonth(first, '2027-04', 26))!;
+    expect(['2027-03', '2027-04'].map((m) => hasEnded(over, m, 26))).toEqual([false, true]);
+  });
+  it('ein eingegebener Beginn gilt genau so', () => {
+    const rent = editFrom(fix('Miete', 800), '2027-03', 1, { dueDay: 5 }, { start: '2027-05-01', end: null });
+    expect(rent.start).toBe('2027-05-01');
+    expect(sums(rent, 1, '2027-03', '2027-06')).toEqual([0, 0, 800, 800]);
+  });
+  it('Zufallsfolgen: immer gültig, je Zeitraum eine Zahlung, Früheres bleibt', () => {
+    let seed = 11;
+    const int = (a: number, b: number) => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return a + Math.floor((seed / 0x80000000) * (b - a + 1));
+    };
+    for (let run = 0; run < 400; run++) {
+      const start = int(2, 28);
+      const months = monthsBetween('2026-12', '2027-12');
+      let rule = int(0, 1) ? fix('Miete', 100, { dueDay: int(1, 31) }) : movePayday(salary(100), 1, start);
+      const log: string[] = [];
+      for (let i = 0; i < 6; i++) {
+        const p = months[int(0, 8)]!;
+        const before = months.map((m) => occurrenceIn(rule, m, start)?.date);
+        const m = dueMonth(rule, p, start);
+        if (m < firstMonth(rule)) continue;
+        const dueDay = int(1, 31);
+        log.push(`${p} → ${dueDay}`);
+        rule = changeInPeriod(rule, m, start, { dueDay });
+        const after = months.map((x) => postenOfMonth(from(data([rule]), start), x, '2027-03-20').map((q) => q.date));
+        const at = months.indexOf(p);
+        const ok = isRecord(rule) && versionFor(rule, m).dueDay === dueDay
+          && after.every((l, j) => l.length === (before[j] ? 1 : 0) && (j >= at || l[0] === before[j]));
+        if (!ok) throw new Error(`Beginn ${start}: ${log.join(', ')}`);
+      }
+    }
+  });
+});
+
+describe('Zusammenführen: Gehalt je Zeitraum genau einmal', () => {
+  const at = (monthStart: number) => ({ ...data([]).settings, monthStart });
+  const incomes = (r: Rule) => ['2027-02', '2027-03', '2027-04'].map((m) => figures(postenOfMonth(data([r]), m, '2027-03-20')).income);
+  const merged = (mine: Rule, theirs: Rule) => mergeRecords([at(1), mine], [at(26), theirs]).put.find((r) => r.type === 'rule') ?? mine;
+  const moved = movePayday(salary(260000, '2027-03'), 1, 26);
+  it('älteres Backup mit anderem Beginn bleibt lesbar', () => {
+    const mine = { ...setSalaryFrom(salary(250000, '2027-03'), '2027-03', 250000, 15), updatedAt: 9 };
+    const result = merged(mine, moved);
+    expect(isRecord(result)).toBe(true);
+    expect(incomes(result)).toEqual([0, 250000, 250000]);
+  });
+  it('neueres Backup verschiebt das Gehalt nicht', () => {
+    const mine = setSalaryFrom(salary(250000, '2027-03'), '2027-03', 250000, 15);
+    expect(incomes(merged(mine, { ...moved, updatedAt: 9 }))).toEqual([0, 260000, 260000]);
+  });
+  it('neues Gehalt im verschobenen Zeitraum', () => {
+    expect(newSalary('2027-03', 1, 26, 26)).toMatchObject({ start: '2027-02-01', versions: [{ from: '2027-03', shift: -1 }] });
   });
 });

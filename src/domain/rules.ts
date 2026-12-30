@@ -1,4 +1,4 @@
-import { addMonths, dateInMonth, firstDay, lastDay, monthIndex, monthOf, monthsBetween, periodEnd, periodOf, periodStart } from './dates.ts';
+import { addDays, addMonths, dateInMonth, firstDay, lastDay, monthIndex, monthOf, monthsBetween, periodEnd, periodOf, periodStart } from './dates.ts';
 import { sum } from './money.ts';
 import type { Cent, DateStr, Interval, MonthStr, Rule, RuleTerms, RuleVersion } from './types.ts';
 
@@ -54,7 +54,7 @@ export function firstMonth(rule: Rule): MonthStr {
 export function dueDate(rule: Rule, m: MonthStr): DateStr | null {
   const v = versionFor(rule, m);
   if ((monthIndex(m) - monthIndex(v.anchor)) % v.interval !== 0) return null;
-  if (m < v.from && (v.shift || rule.kind === 'gehalt')) return null;
+  if (m < v.from) return null;
   const date = dateFor(rule, m);
   if (date < rule.start || (rule.end !== null && date > rule.end)) return null;
   return date;
@@ -91,8 +91,7 @@ export const periodOfDue = (rule: Rule, m: MonthStr, start: number): MonthStr =>
 /** Monat der Regel, dessen Zahlung in den Zeitraum fällt, sonst der nächste danach. */
 export function dueMonth(rule: Rule, period: MonthStr, start: number): MonthStr {
   const from = periodStart(period, start);
-  const around = monthsBetween(addMonths(period, -14), addMonths(period, 14));
-  return around.find((m) => dateFor(rule, m) >= from) ?? period;
+  return monthsAround(rule, addMonths(period, -2) + '-01', addMonths(period, 2) + '-28').find((m) => dateFor(rule, m) >= from) ?? period;
 }
 
 /** Buchung einer Regel in einem Zeitraum, oder `null`. */
@@ -132,7 +131,8 @@ export function averagePerMonth(rules: Rule[], year: number, start = 1): Cent {
 }
 
 export function hasEnded(rule: Rule, period: MonthStr, start = 1): boolean {
-  return rule.end !== null && rule.end < periodStart(period, start);
+  if (rule.end === null) return false;
+  return rule.end < (start === 1 ? firstDay(period) : dateFor(rule, dueMonth(rule, period, start)));
 }
 
 function withoutOverrideAmount(rule: Rule, m: MonthStr): Rule['overrides'] {
@@ -158,13 +158,46 @@ export function changeFrom(rule: Rule, month: MonthStr, patch: Partial<Omit<Rule
   };
 }
 
-/** Wie `changeFrom`. Ein neuer Fälligkeitstag bleibt im selben Zeitraum, so zählt jede Zahlung genau einmal. */
-export function changeInPeriod(rule: Rule, m: MonthStr, start: number, patch: Partial<RuleTerms>): Rule {
-  if (patch.dueDay === undefined) return changeFrom(rule, m, patch);
-  const date = dayInPeriod(periodOfDue(rule, m, start), patch.dueDay, start);
-  const next = changeFrom(rule, m, { ...patch, shift: shiftTo(m, date) });
-  // Rückt die allererste Zahlung in den Kalendermonat davor, beginnt die Regel mit ihr.
-  return m <= firstMonth(rule) && monthOf(date) < monthOf(rule.start) ? { ...next, start: date } : next;
+/**
+ * Wie `changeFrom`. Ein neuer Fälligkeitstag bleibt im selben Zeitraum, so zählt jede Zahlung genau einmal.
+ * Beginn und Ende der Regel wandern mit, damit weder die erste noch die letzte Zahlung verloren geht.
+ */
+export function changeInPeriod(
+  rule: Rule, month: MonthStr, start: number, patch: Partial<RuleTerms>, period = periodOfDue(rule, month, start),
+): Rule {
+  if (patch.dueDay === undefined) return changeFrom(rule, month, patch);
+  const next = changeFrom(rule, month, { ...patch, shift: shiftTo(month, dayInPeriod(period, patch.dueDay, start)) });
+  if (start === 1) return next;
+  const m = month < firstMonth(rule) ? firstMonth(rule) : month;
+
+  let first = firstMonth(rule);
+  while (dateFor(rule, first) < rule.start) first = addMonths(first, 1);
+  if (first >= m && dateFor(next, first) < rule.start) {
+    const date = dateFor(next, first);
+    next.start = first === firstMonth(rule) ? firstDay(monthOf(date)) : date;
+  }
+  if (rule.end !== null) {
+    let last = addMonths(monthOf(rule.end), 1 - (versionFor(rule, '9999-12').shift ?? 0));
+    while (dateFor(rule, last) > rule.end) last = addMonths(last, -1);
+    const after = dateFor(next, addMonths(last, 1));
+    if (last >= m && (dateFor(next, last) > rule.end || after <= rule.end)) {
+      const monthEnd = lastDay(monthOf(dateFor(next, last)));
+      next.end = monthEnd < after ? monthEnd : addDays(after, -1);
+    }
+  }
+  return next;
+}
+
+/** Änderung aus dem Formular. Ein dort eingegebener Beginn oder ein Ende gilt genau so. */
+export function editFrom(
+  rule: Rule, m: MonthStr, start: number, patch: Partial<RuleTerms>, frame: Pick<Rule, 'start' | 'end'>,
+): Rule {
+  const next = changeInPeriod({ ...withStart(rule, frame.start), end: frame.end }, m, start, patch);
+  return {
+    ...next,
+    start: frame.start === rule.start ? next.start : frame.start,
+    end: frame.end === rule.end ? next.end : frame.end,
+  };
 }
 
 /** Anderer Betrag in genau einem Monat. */
@@ -180,10 +213,10 @@ export function clearOverride(rule: Rule, m: MonthStr): Rule {
   return { ...rule, overrides: withoutOverrideAmount(rule, m) };
 }
 
-/** Verschiebt den Beginn. Die erste Fassung gilt immer ab dem Startmonat. */
+/** Verschiebt den Beginn. Liegt er früher, gilt die erste Fassung entsprechend länger zurück. */
 export function withStart(rule: Rule, start: DateStr): Rule {
   const [first, ...rest] = rule.versions;
-  if (!first) return rule;
+  if (!first || start === rule.start) return rule;
   const month = addMonths(monthOf(start), -(first.shift ?? 0));
   const from = first.from < month ? first.from : month;
   return { ...rule, start, versions: [{ ...first, from }, ...rest] };
@@ -198,15 +231,16 @@ export function removeVersion(rule: Rule, from: MonthStr): Rule {
 /** Beendet eine Regel vor einem Monat. `null`, wenn sie dann nie gegolten hätte. */
 export function endBefore(rule: Rule, m: MonthStr): Rule | null {
   const before = dateFor(rule, addMonths(m, -1));
-  const monthEnd = lastDay(addMonths(m, (versionFor(rule, m).shift ?? 0) - 1));
-  const end = monthEnd > before ? monthEnd : before;
+  const due = dateFor(rule, m);
+  const monthEnd = lastDay(monthOf(before));
+  const end = monthEnd < due ? monthEnd : addDays(due, -1);
   return end < rule.start ? null : { ...rule, end };
 }
 
 /** Gehalt ab einem Zeitraum; darf auch vor dem bisherigen Beginn liegen. */
 export function setSalaryFrom(rule: Rule, period: MonthStr, amount: Cent, dueDay: number, start = 1): Rule {
   const m = dueMonth(rule, period, start);
-  if (m >= firstMonth(rule)) return changeInPeriod(rule, m, start, { amount, dueDay });
+  if (m >= firstMonth(rule)) return changeInPeriod(rule, m, start, { amount, dueDay }, period);
   const date = dayInPeriod(period, dueDay, start);
   const shift = shiftTo(m, date);
   return {
@@ -232,4 +266,18 @@ export function movePayday(rule: Rule, from: number, to: number): Rule {
   });
   const [first] = versions;
   return { ...rule, versions, start: first ? firstDay(addMonths(first.from, first.shift ?? 0)) : rule.start };
+}
+
+/** Führt jede Fassung und Abweichung des Gehalts unter dem Zeitraum, in dem die Zahlung liegt. Die Zahlungen bleiben gleich. */
+export function salaryByPeriod(rule: Rule, start: number): Rule {
+  const move = (m: MonthStr) => monthIndex(periodOfDue(rule, m, start)) - monthIndex(m);
+  const versions = new Map(rule.versions.map((v) => {
+    const by = move(v.from);
+    const from = addMonths(v.from, by);
+    return [from, { ...v, from, anchor: addMonths(v.anchor, by), shift: (v.shift ?? 0) - by || undefined }];
+  }));
+  return {
+    ...rule, versions: [...versions.values()],
+    overrides: Object.fromEntries(Object.entries(rule.overrides).map(([m, o]) => [addMonths(m, move(m)), o])),
+  };
 }

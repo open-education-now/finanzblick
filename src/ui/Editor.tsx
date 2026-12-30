@@ -8,7 +8,7 @@ import {
 import { formatEuro, formatPlain, parseAmount } from '../domain/money.ts';
 import { postenOfMonth } from '../domain/posten.ts';
 import {
-  anchorOptions, countsInBudget, changeInPeriod, changeOnly, clearOverride, dayInPeriod, dueDate, endBefore, INTERVAL_LABEL, INTERVALS, nextDue, firstMonth, occurrence, periodOfDue,
+  anchorOptions, countsInBudget, changeOnly, clearOverride, dayInPeriod, dueDate, editFrom, endBefore, INTERVAL_LABEL, INTERVALS, nextDue, firstMonth, occurrence, periodOfDue,
   removeVersion, skipMonth, versionFor, withStart,
 } from '../domain/rules.ts';
 import type { AppData, Category, Entry, Interval, Kind, MonthStr, Rule, RuleTerms } from '../domain/types.ts';
@@ -150,7 +150,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
 
   /** Regel aus dem Formular, für neue Fixkosten und die Vorschau. */
   const buildRule = (amount: number): Rule => {
-    const from = monthOf(draft.start);
+    const from = firstDue(draft.start);
     return {
       type: 'rule', kind: 'fix', id: newId(), name, start: draft.start, end: draft.end || null, overrides: {},
       createdAt: Date.now(), updatedAt: Date.now(),
@@ -245,7 +245,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
             </span>
           </button>
           <button type="button" className="auswahl" disabled={busy}
-            onClick={() => void store({ put: [changeInPeriod(withFrame(rule), month, monthStart, askScope)] }, `Ab ${nameOf(month)} geändert`)}>
+            onClick={() => void store({ put: [{ ...editFrom(rule, month, monthStart, askScope, { start: draft.start, end: draft.end || null }), name }] }, `Ab ${nameOf(month)} geändert`)}>
             <strong>Ab diesem Monat</strong>
             <span>
               Gilt ab {nameOf(month)}. Frühere Monate bleiben unverändert.

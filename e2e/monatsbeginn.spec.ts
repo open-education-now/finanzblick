@@ -136,3 +136,34 @@ test('Neue jährliche Fixkosten: erste Fälligkeit liegt nicht vor dem Beginn', 
   await expect(page.getByLabel('Erstmals fällig im')).toHaveValue('2027-04');
   await expect(page.getByText('Nächste Fälligkeit: 1. April 2027')).toBeVisible();
 });
+
+test('Zahltag im ersten Monat zurückstellen übersteht den Neustart', async ({ page }) => {
+  await setup(page, { salary: '2500' });
+  await beginOn(page, '26');
+  await page.goto('./#/einnahmen/gehalt');
+  await page.locator('main').getByRole('button', { name: /^März/ }).click();
+  await page.getByLabel('Zahltag').selectOption('1');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.locator('main').getByRole('button', { name: /^März/ })).toContainText('am 1. März');
+  await page.reload();
+  await unlock(page, PIN);
+  await expect(left(page)).toHaveText(euro('2.500,00'));
+  await expect(page.getByText(/nicht lesbar/)).toHaveCount(0);
+});
+
+test('Fälligkeitstag im ersten Monat zweimal ändern übersteht den Neustart', async ({ page }) => {
+  await setup(page, { fix: { Miete: '800' } });
+  await beginOn(page, '26');
+  await page.goto('./#/fixkosten');
+  for (const day of ['28', '3']) {
+    await page.getByRole('button', { name: /^Miete/ }).click();
+    await page.getByLabel('Fälligkeitstag').selectOption(day);
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await page.getByRole('button', { name: /^Ab diesem Monat/ }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(left(page)).toHaveText(euro('800,00'));
+  }
+  await page.reload();
+  await unlock(page, PIN);
+  await expect(left(page)).toHaveText(euro('800,00'));
+});

@@ -161,6 +161,8 @@ export class Store {
       const key = this.requireKey();
       const now = Date.now();
       const put = (change.put ?? []).map((r) => ({ ...r, updatedAt: now }));
+      // Nie etwas schreiben, das die App beim nächsten Start nicht mehr lesen würde.
+      if (!put.every(isRecord)) throw new Error('Ungültiger Eintrag');
       const del = change.del ?? [];
       const ids = [...put.map((r) => r.id), ...del];
       const inverse: Change = {
