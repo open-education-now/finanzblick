@@ -6,7 +6,6 @@
 - **Relative Pfade.** Die App läuft unter jedem Repository-Namen, ohne dass etwas angepasst werden muss.
 - **Updates nur auf Knopfdruck.** Eine neue Version wartet, bis du „Aktualisieren“ antippst.
 - **Mehrere offene Fenster** gleichen sich untereinander ab.
-- **Budgets später möglich.** Jeder Datensatz hat Kennung, Typ und Zeitstempel, ein neuer Typ braucht keine neue Tabelle.
 - **Bekannte Meldungen von `npm audit`.** Vier mittlere Funde stecken in Bauwerkzeugen (`glob`/`minimatch` unter `workbox-build`). Sie sind nicht Teil der ausgelieferten App.
 
 ## Rechnen
@@ -67,3 +66,15 @@
 - **Er läuft nicht von selbst weiter,** jeder liest in seinem Tempo. „Überspringen“ beendet ihn.
 - **Bei einer Unterbrechung** beginnt er nach dem Entsperren noch einmal, bis er beendet oder übersprungen ist.
 - **Nach einer Wiederherstellung und nach einem Update** startet er nicht, dann kennt man die App schon. Er lässt sich jederzeit unter Einstellungen, „Einweisung“ öffnen.
+
+## Budgets (freigegeben am 30.12.2026)
+
+- **Alle Ausgaben einer Kategorie zählen,** auch Fixkosten, noch offene ab dem Monatsersten. So passt die Zahl zum Kreisdiagramm. Die Zeile „davon Fixkosten“ erklärt Monate mit hohen Einmalbeträgen wie der Kfz-Steuer.
+- **Kein Übertrag.** Jeder Monat beginnt neu, sonst würde eine nachgetragene Ausgabe still den Folgemonat ändern.
+- **Änderungen gelten ab dem laufenden Monat.** Frühere Monate behalten ihr Budget.
+- **„Noch übrig“ bleibt unberührt.** Ein Budget ist ein Vorsatz, kein vorhandenes Geld.
+- **Keine Warnung vor dem Überschreiten.** Fixkosten zählen ab dem Ersten und würden sonst bei manchen Kategorien jeden Monat warnen.
+- **Budgets stehen über dem Kreisdiagramm,** weil sie zeigen, was noch geht. Ohne Budgets bleibt die Übersicht wie vorher, bis auf eine Zeile zum Festlegen.
+- **Archivieren beendet das Budget** ab dem laufenden Monat.
+- **Gespeichert wird das Budget an der Kategorie,** als Feld, das fehlen darf. Ältere App-Fassungen können neue Backups deshalb weiter lesen, zeigen aber keine Budgets.
+- **Zusammenführen** vereinigt die Verläufe. Haben beide Seiten ein Budget für denselben Monat, gilt das der zuletzt geänderten Kategorie.

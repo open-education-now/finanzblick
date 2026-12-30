@@ -201,7 +201,7 @@ export function PostenList({ posten, showDate, onOpen }: { posten: Posten[]; sho
 }
 
 /** Buchungen zu einem Segment des Kreisdiagramms. */
-export function SliceSheet({ name, slices, onClose }: { name: string; slices: Slice[]; onClose: () => void }) {
+export function SliceSheet({ name, slices, onClose, children }: { name: string; slices: Slice[]; onClose: () => void; children?: ReactNode }) {
   const amount = slices.reduce((s, x) => s + x.amount, 0);
   const share = slices.reduce((s, x) => s + x.share, 0);
   const only = slices.length === 1 ? slices[0] : undefined;
@@ -214,6 +214,8 @@ export function SliceSheet({ name, slices, onClose }: { name: string; slices: Sl
           <p className="gedaempft">{formatPermille(share)} der Summe</p>
         </div>
       </div>
+      {children}
+      {amount === 0 && <p className="block-text">In diesem Monat gibt es noch keine Ausgaben.</p>}
       {slices.map((s) => (
         <div key={s.id}>
           {!only && <h3 className="zwischentitel">{s.name}</h3>}

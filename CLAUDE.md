@@ -36,7 +36,8 @@ Einmalig für die Bedientests: `npx playwright install chromium webkit`.
 - Künftige Monate sind „geplant“ und zählen nicht zu den bisherigen Ausgaben.
 - Fehlt der Fälligkeitstag im Monat, gilt der letzte Tag.
 - Übrig = Einnahmen − Fixkosten des Monats − variable Ausgaben. Darf negativ sein.
-- `tests/rechenbeispiel.test.ts` ist die verbindliche Referenz.
+- Budgetrest = Budget des Monats − alle Ausgaben der Kategorie (auch offene Fixkosten). Kein Übertrag, kein Einfluss auf „Übrig“.
+- `tests/rechenbeispiel.test.ts` ist die verbindliche Referenz, für Budgets `tests/budget.test.ts`.
 
 ## Nicht brechen
 

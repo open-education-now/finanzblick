@@ -1,5 +1,6 @@
 import { SALARY_ID } from './defaults.ts';
-import type { Rec, Rule } from './types.ts';
+import { mergeBudgets } from './budget.ts';
+import type { Category, Rec, Rule } from './types.ts';
 
 export interface MergeResult {
   /** Nur diese Datensätze müssen geschrieben werden. */
@@ -58,8 +59,28 @@ export function mergeRecords(local: Rec[], incoming: Rec[]): MergeResult {
   const mapped = <T extends string | null>(id: T) => (id === null ? id : ((redirect.get(id) ?? id) as T));
 
   const result: MergeResult = { put: [], added: 0, updated: 0, similar: [] };
+  /** Kategorien können zweimal getroffen werden, über die Kennung und über den Namen. */
+  const updateCategory = (next: Category) => {
+    if (stable(next) === stable(byId.get(next.id))) return;
+    const again = result.put.findIndex((r) => r.id === next.id);
+    if (again >= 0) result.put[again] = next;
+    else {
+      result.put.push(next);
+      result.updated += 1;
+    }
+    byId.set(next.id, next);
+  };
   for (const raw of incoming) {
-    if (raw.type === 'settings' || redirect.has(raw.id)) continue;
+    if (raw.type === 'settings') continue;
+    if (raw.type === 'category') {
+      const mine = byId.get(redirect.get(raw.id) ?? raw.id);
+      if (mine?.type === 'category') {
+        const [older, newer] = raw.updatedAt > mine.updatedAt ? [mine, raw] : [raw, mine];
+        // Bei gleichem Namen bleibt die eigene Kategorie, nur der Budgetverlauf kommt dazu.
+        updateCategory(mergeBudgets(redirect.has(raw.id) ? mine : newer, older, newer));
+        continue;
+      }
+    }
     let r: Rec = raw;
     if (r.type === 'entry') r = { ...r, categoryId: mapped(r.categoryId) };
     if (r.type === 'rule') {

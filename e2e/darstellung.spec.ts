@@ -46,6 +46,29 @@ for (const scheme of ['light', 'dark'] as const) for (const [part, routes] of PA
     }
     if (part !== 'Dialoge') return;
     await page.goto('./#/uebersicht');
+    await check('Übersicht ohne Budgets');
+    const budget = async (name: string, amount: string) => {
+      await page.getByRole('button', { name: /^(Monatsbudget festlegen|Budgets bearbeiten)$/ }).click();
+      await page.getByRole('dialog').getByRole('button', { name: new RegExp(`^${name}`) }).click();
+      await page.getByLabel('Budget pro Monat in Euro').fill(amount);
+      await page.getByRole('button', { name: 'Speichern' }).click();
+      await expect(page.getByRole('dialog')).toBeHidden();
+    };
+    for (const [name, amount] of [['Lebensmittel', '1.234,55'], ['Auto', '3,10'], ['Miete', '99.999,99'], ['Strom', '75000']] as const) await budget(name, amount);
+    await check('Übersicht mit Budgets');
+    await page.getByRole('button', { name: 'Budgets bearbeiten' }).click();
+    await check('Budgetliste');
+    await page.getByRole('button', { name: 'Schließen' }).click();
+    await page.getByRole('list', { name: 'Budgets' }).getByRole('button', { name: /^Lebensmittel/ }).click();
+    await check('Kategorie mit Budget');
+    await page.getByRole('button', { name: 'Budget ändern' }).click();
+    await check('Budget ändern');
+    await page.getByRole('button', { name: 'Schließen' }).click();
+    await page.getByRole('button', { name: 'Neuer Eintrag' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Lebensmittel', exact: true }).click();
+    await page.getByLabel('Betrag in Euro').fill('12345,67');
+    await check('Eintragen mit Budgethinweis');
+    await page.getByRole('button', { name: 'Schließen' }).click();
     await page.getByRole('button', { name: 'Neuer Eintrag' }).click();
     await check('Eintragen');
     await page.getByRole('dialog').getByRole('button', { name: 'GEZ' }).click();

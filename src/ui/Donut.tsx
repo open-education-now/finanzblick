@@ -56,11 +56,16 @@ interface Props {
   slices: Slice[];
   label: string;
   emptyText: string;
+  /** Öffnet die Kategorie selbst und meldet das mit `true`. */
+  onCategory?: (id: string) => boolean;
 }
 
 /** Kreisdiagramm mit Legende. Ist immer da, auch ohne Daten. */
-export function Donut({ slices, label, emptyText }: Props) {
+export function Donut({ slices, label, emptyText, onCategory }: Props) {
   const [open, setOpen] = useState<string | null>(null);
+  const pick = (key: string) => {
+    if (!onCategory?.(key)) setOpen(key);
+  };
   const segments = toSegments(slices);
   const total = slices.reduce((s, x) => s + x.amount, 0);
   const shown = segments.find((s) => s.key === open);
@@ -84,11 +89,11 @@ export function Donut({ slices, label, emptyText }: Props) {
               role: 'button',
               tabIndex: 0,
               'aria-label': `${s.name}: ${formatEuro(s.amount)}, ${formatPermille(s.share)}`,
-              onClick: () => setOpen(s.key),
+              onClick: () => pick(s.key),
               onKeyDown: (e: KeyboardEvent) => {
                 if (e.key !== 'Enter' && e.key !== ' ') return;
                 e.preventDefault();
-                setOpen(s.key);
+                pick(s.key);
               },
             };
             return segments.length === 1 ? (
@@ -111,7 +116,7 @@ export function Donut({ slices, label, emptyText }: Props) {
         <ul className="liste legende" aria-label="Legende">
           {[...slices].sort((a, b) => b.amount - a.amount).map((s) => (
             <li key={s.id}>
-              <button type="button" className="zeile schmal" onClick={() => setOpen(s.id)}>
+              <button type="button" className="zeile schmal" onClick={() => pick(s.id)}>
                 <CategoryIcon icon={s.icon} color={s.color} small />
                 <span className="zeile-text"><span className="zeile-titel">{s.name}</span></span>
                 <span className="anteil">{formatPermille(s.share)}</span>

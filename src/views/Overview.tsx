@@ -1,11 +1,13 @@
-import { CloudUpload } from 'lucide-react';
-import { useMemo } from 'react';
+import { ChevronRight, CloudUpload } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { budgetFor, budgetsOf } from '../domain/budget.ts';
 import { formatDate, monthOf, today as localDate } from '../domain/dates.ts';
 import { figures, postenOfMonth, slicesOf } from '../domain/posten.ts';
 import type { AppData } from '../domain/types.ts';
 import { useApp } from '../state/app.ts';
+import { BudgetBlock, BudgetBox, BudgetEditor, BudgetList } from '../ui/Budget.tsx';
 import { Donut } from '../ui/Donut.tsx';
-import { Amount, Empty, Head, HeadValue, MonthPicker, PostenList, Section } from '../ui/parts.tsx';
+import { Amount, Empty, Head, HeadValue, MonthPicker, PostenList, Section, SliceSheet } from '../ui/parts.tsx';
 
 const DAY = 86_400_000;
 
@@ -24,6 +26,19 @@ export function Overview() {
   const posten = useMemo(() => postenOfMonth(data, month, today), [data, month, today]);
   const f = figures(posten);
   const slices = useMemo(() => slicesOf(posten, data.categories), [posten, data.categories]);
+  const budgets = useMemo(() => budgetsOf(data, month, posten), [data, month, posten]);
+  const anyBudget = budgets.length > 0 || data.categories.some((c) => budgetFor(c, monthOf(today)) !== null);
+  const [sheet, setSheet] = useState<{ kind: 'liste' } | { kind: 'kategorie' | 'budget'; id: string } | null>(null);
+  // Das erste Budget erscheint weiter oben als der Knopf dafür. Dann dorthin rollen.
+  const isFirst = useRef(false);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isFirst.current || sheet || budgets.length === 0) return;
+    isFirst.current = false;
+    window.scrollTo(0, 0);
+    list.current?.querySelector('button')?.focus({ preventScroll: true });
+  }, [sheet, budgets.length]);
+  const chosen = sheet && sheet.kind !== 'liste' ? data.categories.find((c) => c.id === sheet.id) : undefined;
   const planned = month > monthOf(today);
   const recent = posten.filter((p) => !p.fix).slice(0, 5);
   const open = posten.filter((p) => p.fix && p.kind === 'ausgabe' && p.status !== 'gebucht').reverse();
@@ -41,9 +56,25 @@ export function Overview() {
         </dl>
       </Head>
       <main className="inhalt zweispaltig">
-        <section className="block" aria-label="Ausgaben nach Kategorie">
-          <Donut slices={slices} label={planned ? 'Geplante Ausgaben' : 'Ausgaben'} emptyText="Noch nichts erfasst" />
-        </section>
+        <div>
+          {budgets.length > 0 && (
+            <div ref={list}><BudgetBlock states={budgets} month={month} onOpen={(id) => setSheet({ kind: 'kategorie', id })} onEdit={() => setSheet({ kind: 'liste' })} /></div>
+          )}
+          <section className="block" aria-label="Ausgaben nach Kategorie">
+            <Donut slices={slices} label={planned ? 'Geplante Ausgaben' : 'Ausgaben'} emptyText="Noch nichts erfasst"
+              onCategory={(id) => {
+                const known = data.categories.some((c) => c.id === id);
+                if (known) setSheet({ kind: 'kategorie', id });
+                return known;
+              }} />
+            {!anyBudget && (
+              <button type="button" className="zeile schmal budget-link" onClick={() => setSheet({ kind: 'liste' })}>
+                <span className="zeile-text">Monatsbudget festlegen</span>
+                <ChevronRight size={20} aria-hidden="true" />
+              </button>
+            )}
+          </section>
+        </div>
         <div>
           {backupDue(data) && (
             <a className="hinweis" href="#/einstellungen/backup">
@@ -64,6 +95,15 @@ export function Overview() {
           <p className="fussnote">Letztes Backup: {backupDate(data.settings.lastBackupAt)}</p>
         </div>
       </main>
+      {sheet?.kind === 'liste' && <BudgetList onPick={(id) => setSheet({ kind: 'budget', id })} onClose={() => setSheet(null)} />}
+      {sheet?.kind === 'budget' && chosen && <BudgetEditor category={chosen} onClose={() => setSheet(null)} onSaved={() => { isFirst.current = budgets.length === 0 && month >= monthOf(today); }} />}
+      {sheet?.kind === 'kategorie' && chosen && (
+        <SliceSheet name={chosen.name} onClose={() => setSheet(null)}
+          slices={[slices.find((s) => s.id === chosen.id) ?? { ...chosen, amount: 0, share: 0, posten: [] }]}>
+          <BudgetBox category={chosen} state={budgets.find((b) => b.category.id === chosen.id)} month={month}
+            onEdit={() => setSheet({ kind: 'budget', id: chosen.id })} />
+        </SliceSheet>
+      )}
     </>
   );
 }

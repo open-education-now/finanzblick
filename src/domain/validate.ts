@@ -26,6 +26,13 @@ function isOverride([month, o]: [string, unknown]): boolean {
   );
 }
 
+function isBudgets(v: unknown): boolean {
+  return (
+    Array.isArray(v) && v.length > 0 &&
+    v.every((b, i) => isObj(b) && isMonth(b.from) && (b.amount === null || (isAmount(b.amount) && b.amount !== 0)) && (i === 0 || b.from > v[i - 1].from))
+  );
+}
+
 const isScheme = (v: unknown) =>
   isObj(v) && isCount(v.hue) && (v.hue as number) < 360 && oneOf(v.pair, 'ton', 'komplementaer');
 
@@ -37,7 +44,7 @@ export function isRecord(r: unknown): r is Rec {
       return (
         isStr(r.name, 60) && isStr(r.color, 20) && isStr(r.icon, 30) && isCount(r.order) &&
         typeof r.archived === 'boolean' && oneOf(r.preset, 'fix', 'variabel', 'gemischt') &&
-        oneOf(r.presetInterval, 1, 3, 6, 12)
+        oneOf(r.presetInterval, 1, 3, 6, 12) && (r.budgets === undefined || isBudgets(r.budgets))
       );
     case 'entry':
       return (

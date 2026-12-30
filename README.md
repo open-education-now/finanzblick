@@ -10,6 +10,7 @@ Finanzblick beantwortet im Alltag eine Frage: Wie viel Geld habe ich diesen Mona
 
 - **Schnell eintragen:** Betrag und Kategorie genügen.
 - **Fixkosten nur einmal erfassen:** Miete, Strom und Verträge zählen danach automatisch mit, sooft sie fällig sind.
+- **Budgets setzen, wenn du magst:** Die App zeigt je Kategorie, was vom Monatsbudget noch bleibt.
 - **Verstehen, wohin das Geld geht:** Berichte für Tag, Monat, Jahr oder einen eigenen Zeitraum.
 - **Privat bleiben:** kein Konto, kein Server, keine Werbung, kein Tracking. Die Daten verlassen das Gerät nur, wenn du selbst ein Backup oder eine CSV-Datei erstellst.
 
@@ -45,7 +46,7 @@ Bei der Einrichtung legst du eine PIN fest und bekommst einen Wiederherstellungs
 
 | Bereich | Inhalt |
 |---|---|
-| Übersicht | Was noch übrig ist, Ausgaben nach Kategorie, fällige Fixkosten, letzte Buchungen |
+| Übersicht | Was noch übrig ist, Budgets, Ausgaben nach Kategorie, fällige Fixkosten, letzte Buchungen |
 | Ausgaben | Einzelne Ausgaben eines Monats |
 | Einnahmen | Gehalt und sonstige Einnahmen |
 | Fixkosten | Wiederkehrende Kosten mit Rhythmus und Fälligkeit |

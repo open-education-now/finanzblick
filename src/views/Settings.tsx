@@ -3,7 +3,9 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { APP_NAME } from '../config.ts';
 import { createCsv } from '../data/csv.ts';
 import { changePin, renewRecoveryCode } from '../data/vault.ts';
+import { setBudget } from '../domain/budget.ts';
 import { schemeName, STANDARD_SCHEME } from '../domain/colors.ts';
+import { monthOf } from '../domain/dates.ts';
 import { COLORS } from '../domain/defaults.ts';
 import { INTERVAL_LABEL, INTERVALS } from '../domain/rules.ts';
 import type { Category, Interval, Preset, Theme } from '../domain/types.ts';
@@ -278,7 +280,7 @@ function Categories() {
 }
 
 function CategoryEditor({ category, onClose }: { category: Category | null; onClose: () => void }) {
-  const { data, save } = useApp();
+  const { data, save, today } = useApp();
   const unusedColor = COLORS.find(([key]) => !data.categories.some((c) => c.color === key && !c.archived))?.[0] ?? 'grau';
   const [name, setName] = useState(category?.name ?? '');
   const [color, setColor] = useState(category?.color ?? unusedColor);
@@ -304,6 +306,7 @@ function CategoryEditor({ category, onClose }: { category: Category | null; onCl
     }
     const now = Date.now();
     const next: Category = {
+      ...category, // behält auch das Budget
       type: 'category', id: category?.id ?? crypto.randomUUID(), name: clean, color, icon, preset, presetInterval: interval,
       order: category?.order ?? data.categories.length, archived: category?.archived ?? false,
       createdAt: category?.createdAt ?? now, updatedAt: now,
@@ -347,7 +350,7 @@ function CategoryEditor({ category, onClose }: { category: Category | null; onCl
         <button type="button" className="knopf leise breit" onClick={() => void finish({ put: [{ ...category, archived: false }] }, 'Kategorie wieder aktiv')}>Wieder verwenden</button>
       ) : used ? (
         <>
-          <button type="button" className="knopf leise breit" onClick={() => void finish({ put: [{ ...category, archived: true }] }, 'Kategorie archiviert')}>Archivieren</button>
+          <button type="button" className="knopf leise breit" onClick={() => void finish({ put: [{ ...setBudget(category, monthOf(today), null), archived: true }] }, 'Kategorie archiviert')}>Archivieren</button>
           <p className="feld-hinweis">Es gibt schon Buchungen dazu. Archivierte Kategorien bleiben in alten Auswertungen erhalten.</p>
         </>
       ) : (

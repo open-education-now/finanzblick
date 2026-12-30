@@ -1,11 +1,12 @@
-import { Delete } from 'lucide-react';
 import { type FocusEvent, useMemo, useRef, useState } from 'react';
 import type { Change } from '../data/store.ts';
+import { budgetFor, budgetState } from '../domain/budget.ts';
 import { CATEGORY_HINTS } from '../domain/defaults.ts';
 import {
   firstDay, formatDate, formatMonth, isDate, monthIndex, monthOf,
 } from '../domain/dates.ts';
 import { formatEuro, formatPlain, parseAmount } from '../domain/money.ts';
+import { postenOfMonth } from '../domain/posten.ts';
 import {
   anchorOptions, changeFrom, changeOnly, clearOverride, dueDate, endBefore, INTERVAL_LABEL, INTERVALS, nextDue, occurrence,
   removeVersion, skipMonth, versionFor, withStart,
@@ -13,7 +14,9 @@ import {
 import type { AppData, Category, Entry, Interval, Kind, MonthStr, Rule, RuleTerms } from '../domain/types.ts';
 import { type EditorTarget, useApp } from '../state/app.ts';
 import { isTouch } from '../state/device.ts';
+import { BudgetHint } from './Budget.tsx';
 import { CategoryIcon } from './icons.tsx';
+import { Keypad } from './Keypad.tsx';
 import { Amount, Field, Segmented } from './parts.tsx';
 import { Confirm, Sheet } from './Sheet.tsx';
 
@@ -240,6 +243,13 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
 
   const title = target.mode === 'neu' ? 'Neuer Eintrag' : isFix ? 'Fixkosten bearbeiten' : income ? 'Einnahme bearbeiten' : 'Ausgabe bearbeiten';
   const parsed = parseAmount(draft.amount);
+  // Nur bei einmaligen Ausgaben. Die bearbeitete Buchung selbst zählt nicht doppelt.
+  const budgetMonth = !income && !isFix && !rule && isDate(draft.date) ? monthOf(draft.date) : null;
+  const budget = category && budgetMonth ? budgetFor(category, budgetMonth) : null;
+  const budgetHint = category && budgetMonth && budget !== null && (
+    <BudgetHint id="budget-hinweis" amount={parsed ?? 0} month={budgetMonth}
+      state={budgetState(category, budget, postenOfMonth(data, budgetMonth, today).filter((p) => !entry || p.entryId !== entry.id))} />
+  );
   const preview = isFix && isDate(draft.start) ? nextDue(buildRule(parsed ?? 0), today) : null;
 
   return (
@@ -250,6 +260,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
       footer={
         <>
           {errors.save && <p className="fehler" role="alert">{errors.save}</p>}
+          {budgetHint}
           {keypad && <Keypad value={draft.amount} onChange={(amount) => update({ amount })} />}
           <button type="submit" form="eintrag" className="knopf breit" disabled={busy}>Speichern</button>
         </>
@@ -275,7 +286,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
           <input
             ref={amountRef} id="betrag" data-autofocus inputMode={isTouch ? 'none' : 'decimal'} placeholder="0,00"
             value={draft.amount} onChange={(e) => update({ amount: e.target.value })}
-            aria-invalid={Boolean(errors.amount)} aria-describedby={errors.amount ? 'betrag-fehler' : undefined}
+            aria-invalid={Boolean(errors.amount)} aria-describedby={errors.amount ? 'betrag-fehler' : budgetHint ? 'budget-hinweis' : undefined}
           />
           <span aria-hidden="true">€</span>
         </div>
@@ -429,26 +440,6 @@ function RuleActions({ rule, month, thisMonth, onStore, onConfirm }: {
         <button type="button" className="knopf leise" onClick={() => onConfirm('beenden')}>Ab {formatMonth(month)} beenden</button>
         <button type="button" className="knopf leise gefahr-text" onClick={() => onConfirm('loeschen')}>Komplett löschen</button>
       </div>
-    </div>
-  );
-}
-
-/** Eigene Zahlentastatur: immer mit Komma, große Tasten im Daumenbereich. */
-function Keypad({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const press = (key: string) => {
-    if (key === 'zurueck') return onChange(value.slice(0, -1));
-    if (key === ',' && value.includes(',')) return;
-    if (/,\d\d$/.test(value) || value.length >= 12) return;
-    onChange(key === ',' && value === '' ? '0,' : value + key);
-  };
-  return (
-    <div className="tastatur" role="group" aria-label="Zahlentastatur">
-      {['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', 'zurueck'].map((key) => (
-        <button key={key} type="button" aria-label={key === 'zurueck' ? 'Letzte Ziffer löschen' : key === ',' ? 'Komma' : key}
-          onPointerDown={(e) => e.preventDefault()} onClick={() => press(key)}>
-          {key === 'zurueck' ? <Delete size={22} aria-hidden="true" /> : key}
-        </button>
-      ))}
     </div>
   );
 }

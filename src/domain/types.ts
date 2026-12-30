@@ -21,6 +21,12 @@ interface Base {
   updatedAt: number;
 }
 
+/** Monatsbudget ab einem Monat. `null` heißt: ab hier keins mehr. */
+export interface BudgetFrom {
+  from: MonthStr;
+  amount: Cent | null;
+}
+
 export interface Category extends Base {
   type: 'category';
   name: string;
@@ -30,6 +36,8 @@ export interface Category extends Base {
   presetInterval: Interval;
   order: number;
   archived: boolean;
+  /** Aufsteigend nach `from`. Fehlt, solange es nie ein Budget gab. */
+  budgets?: BudgetFrom[];
 }
 
 /** Einmalige Ausgabe oder einmalige Einnahme. */
