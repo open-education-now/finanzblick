@@ -33,6 +33,7 @@ Einmalig für die Bedientests: `npx playwright install chromium webkit`.
 - Fixkosten und Gehalt werden aus ihrer Regel berechnet, nie als Buchungen kopiert. Abweichungen einzelner Monate stehen in `overrides`.
 - Betragsänderungen gelten ab einem Monat (`versions`). Vergangene Monate ändern sich dadurch nie.
 - Fixkosten zählen im Monat ihrer Fälligkeit mit vollem Betrag, im laufenden Monat ab dem Ersten; bis zur Fälligkeit „noch offen“.
+- Ein Monat beginnt am eingestellten Tag (`settings.monthStart`, 1 bis 28). Für Auswertungen und Budgets immer `periodOf`, `periodStart`, `periodEnd` und `thisMonth` nutzen, nie `monthOf(today)`. Fassungen und Abweichungen von Regeln stehen dagegen am Kalendermonat der Fälligkeit (`dueMonth`).
 - Künftige Monate sind „geplant“ und zählen nicht zu den bisherigen Ausgaben.
 - Fehlt der Fälligkeitstag im Monat, gilt der letzte Tag.
 - Übrig = Einnahmen − Fixkosten des Monats − variable Ausgaben. Darf negativ sein.

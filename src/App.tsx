@@ -2,7 +2,8 @@ import { CalendarClock, ChartColumn, ChartPie, Plus, ReceiptText, TriangleAlert,
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Change, Store } from './data/store.ts';
 import { STANDARD_SCHEME } from './domain/colors.ts';
-import { monthOf } from './domain/dates.ts';
+import { periodOf } from './domain/dates.ts';
+import { monthStartOf } from './domain/posten.ts';
 import type { AppData } from './domain/types.ts';
 import { AppContext, type AppContextValue, type EditorTarget, targetFor, useToday } from './state/app.ts';
 import { requestPersistence, setScheme, setTheme } from './state/device.ts';
@@ -71,7 +72,15 @@ const TABS = [
 function Unlocked({ store, data, damaged }: { store: Store; data: AppData; damaged: number }) {
   const route = useRoute();
   const today = useToday();
-  const [month, setMonth] = useState(monthOf(today));
+  const monthStart = monthStartOf(data);
+  const thisMonth = periodOf(today, monthStart);
+  const [month, setMonth] = useState(thisMonth);
+  // Ein anderer Beginn teilt die Monate neu ein, deshalb zurück zum laufenden.
+  const [usedStart, setUsedStart] = useState(monthStart);
+  if (usedStart !== monthStart) {
+    setUsedStart(monthStart);
+    setMonth(thisMonth);
+  }
   // Eine beim Sperren unterbrochene Eingabe geht danach weiter.
   const [target, setTarget] = useState<EditorTarget | null>(() => (hasPendingDraft() ? { mode: 'neu', kind: 'ausgabe' } : null));
   const [toast, setToast] = useState<Toast | null>(null);
@@ -91,7 +100,7 @@ function Unlocked({ store, data, damaged }: { store: Store; data: AppData; damag
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   const context = useMemo<AppContextValue>(() => ({
-    store, data, today, month, setMonth, lock,
+    store, data, today, monthStart, thisMonth, month, setMonth, lock,
     save: async (change, message) => {
       try {
         show(message, await store.commit(change));
@@ -104,7 +113,7 @@ function Unlocked({ store, data, damaged }: { store: Store; data: AppData; damag
     notify: show,
     edit: setTarget,
     editPosten: (p) => setTarget(targetFor(p, data)),
-  }), [store, data, today, month, lock, show]);
+  }), [store, data, today, monthStart, thisMonth, month, lock, show]);
 
   const [page = 'uebersicht', ...rest] = route;
   const section = `${page}/${rest[0] ?? ''}`;

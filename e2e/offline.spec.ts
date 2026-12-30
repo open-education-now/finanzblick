@@ -70,7 +70,7 @@ test.describe('Offline @nur-chromium', () => {
 test('baut keine Verbindung zu fremden Servern auf und verbietet sie', async ({ page }) => {
   const foreign: string[] = [];
   const problems: string[] = [];
-  page.on('request', (r) => { if (!/^(http:\/\/localhost:4173\/mein-repo\/|blob:|data:)/.test(r.url())) foreign.push(r.url()); });
+  page.on('request', (r) => { if (!/^(http:\/\/localhost:\d+\/mein-repo\/|blob:|data:)/.test(r.url())) foreign.push(r.url()); });
   page.on('console', (m) => { // Safari kennt die Android-Angabe im Viewport nicht und meldet das harmlos.
     if (m.type() === 'error' && !m.text().includes('interactive-widget')) problems.push(m.text()); });
   page.on('pageerror', (e) => problems.push(e.message));

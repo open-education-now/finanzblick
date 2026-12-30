@@ -1,8 +1,8 @@
 import { ChevronLeft, ChevronRight, ListFilter, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
-  addDays, addMonths, dayOf, daysInMonth, firstDay, formatDate, formatDay, formatMonth, isDate, isMonth, lastDay,
-  monthNumber, monthOf, MONTHS, MONTHS_SHORT, weekday, yearOf,
+  addDays, addMonths, dayOf, formatDate, formatDay, formatMonth, formatRange, isDate, isMonth,
+  monthNumber, MONTHS, periodEnd, periodOf, periodStart, MONTHS_SHORT, weekday, yearOf,
 } from '../domain/dates.ts';
 import { formatDelta, formatEuro } from '../domain/money.ts';
 import {
@@ -24,39 +24,41 @@ type Period =
   | { type: 'frei'; from: DateStr; to: DateStr };
 type PeriodType = Period['type'];
 
-function readPeriod([type, a = '', b = '']: string[], month: string): Period {
+function readPeriod([type, a = '', b = '']: string[], month: string, start: number): Period {
   if (type === 'tag' && isDate(a)) return { type, from: a, to: a };
-  if (type === 'jahr' && isMonth(`${a}-01`)) return { type, from: `${a}-01-01`, to: `${a}-12-31` };
+  if (type === 'jahr' && isMonth(`${a}-01`)) return { type, from: periodStart(`${a}-01`, start), to: periodEnd(`${a}-12`, start) };
   if (type === 'frei' && isDate(a) && isDate(b) && a <= b) return { type, from: a, to: b };
   const m = type === 'monat' && isMonth(a) ? a : month;
-  return { type: 'monat', from: firstDay(m), to: lastDay(m) };
+  return { type: 'monat', from: periodStart(m, start), to: periodEnd(m, start) };
 }
 
-function periodPath(type: PeriodType, from: DateStr, to = from): string {
-  const value = { tag: from, monat: monthOf(from), jahr: from.slice(0, 4), frei: `${from}/${to}` }[type];
+function periodPath(type: PeriodType, start: number, from: DateStr, to = from): string {
+  const month = periodOf(from, start);
+  const value = { tag: from, monat: month, jahr: month.slice(0, 4), frei: `${from}/${to}` }[type];
   return `berichte/${type}/${value}`;
 }
 
 const dayCount = (from: DateStr, to: DateStr) =>
   Math.round((Date.UTC(yearOf(to), monthNumber(to) - 1, dayOf(to)) - Date.UTC(yearOf(from), monthNumber(from) - 1, dayOf(from))) / 86_400_000) + 1;
 
-function shift(p: Period, dir: 1 | -1): string {
+function shift(p: Period, dir: 1 | -1, start: number): string {
+  const month = periodOf(p.from, start);
   switch (p.type) {
-    case 'tag': return periodPath('tag', addDays(p.from, dir));
-    case 'monat': return periodPath('monat', firstDay(addMonths(monthOf(p.from), dir)));
-    case 'jahr': return `berichte/jahr/${String(yearOf(p.from) + dir).padStart(4, '0')}`;
+    case 'tag': return periodPath('tag', start, addDays(p.from, dir));
+    case 'monat': return `berichte/monat/${addMonths(month, dir)}`;
+    case 'jahr': return `berichte/jahr/${String(yearOf(month) + dir).padStart(4, '0')}`;
     case 'frei': {
       const n = dayCount(p.from, p.to) * dir;
-      return periodPath('frei', addDays(p.from, n), addDays(p.to, n));
+      return periodPath('frei', start, addDays(p.from, n), addDays(p.to, n));
     }
   }
 }
 
-function periodLabel(p: Period): string {
+function periodLabel(p: Period, start: number): string {
   switch (p.type) {
     case 'tag': return `${weekday(p.from).slice(0, 2)}, ${formatDate(p.from)}`;
-    case 'monat': return formatMonth(monthOf(p.from));
-    case 'jahr': return String(yearOf(p.from));
+    case 'monat': return formatMonth(periodOf(p.from, start));
+    case 'jahr': return String(yearOf(periodOf(p.from, start)));
     case 'frei': return `${formatDay(p.from)} – ${formatDate(p.to)}`;
   }
 }
@@ -65,15 +67,16 @@ function periodLabel(p: Period): string {
 let lastFilter: Filter = NO_FILTER;
 
 export function Reports({ route }: { route: string[] }) {
-  const { data, today, month } = useApp();
+  const { data, today, monthStart, thisMonth, month } = useApp();
   const [filter, setFilterState] = useState(lastFilter);
   const [filterOpen, setFilterOpen] = useState(false);
   const setFilter = (f: Filter) => {
     lastFilter = f;
     setFilterState(f);
   };
-  const period = readPeriod(route, month);
+  const period = readPeriod(route, month, monthStart);
   const { from, to, type } = period;
+  const shown = periodOf(from, monthStart);
 
   const posten = useMemo(
     () => applyFilter(postenBetween(data, from, to, today), filter),
@@ -81,7 +84,7 @@ export function Reports({ route }: { route: string[] }) {
   );
   const { actual, planned } = splitPlanned(posten);
   // Reicht der Zeitraum bis heute, zählt nur Bisheriges; rein künftige Zeiträume sind Planung.
-  const isFuture = monthOf(from) > monthOf(today);
+  const isFuture = shown > thisMonth;
   const counted = isFuture ? planned : actual;
   const f = figures(counted);
   const onlyIncome = filter.kind === 'einnahme';
@@ -90,16 +93,18 @@ export function Reports({ route }: { route: string[] }) {
 
   const switchType = (next: PeriodType) => {
     const inside = today >= from && today <= to ? today : from;
-    navigate(next === 'frei' ? periodPath('frei', firstDay(monthOf(inside)), lastDay(monthOf(inside))) : periodPath(next, inside));
+    navigate(next === 'frei' ? periodPath('frei', monthStart, periodStart(periodOf(inside, monthStart), monthStart), periodEnd(periodOf(inside, monthStart), monthStart)) : periodPath(next, monthStart, inside));
   };
 
   return (
     <>
       <Head title="Zusammenfassungen">
         <div className="zeitwahl">
-          <a className="icon-knopf" href={`#/${shift(period, -1)}`} aria-label="Zurück"><ChevronLeft size={22} /></a>
-          <strong className="zeitwahl-label" aria-live="polite">{periodLabel(period)}</strong>
-          <a className="icon-knopf" href={`#/${shift(period, 1)}`} aria-label="Vor"><ChevronRight size={22} /></a>
+          <a className="icon-knopf" href={`#/${shift(period, -1, monthStart)}`} aria-label="Zurück"><ChevronLeft size={22} /></a>
+          <strong className="zeitwahl-label" aria-live="polite">{periodLabel(period, monthStart)}
+            {monthStart !== 1 && (type === 'monat' || type === 'jahr') && <small>{formatRange(from, to)}</small>}
+          </strong>
+          <a className="icon-knopf" href={`#/${shift(period, 1, monthStart)}`} aria-label="Vor"><ChevronRight size={22} /></a>
         </div>
         <HeadValue label={onlyIncome ? 'Einnahmen' : 'Ausgaben'} cents={onlyIncome ? f.income : f.expenses} planned={isFuture}
           sub={!isFuture && plannedSum > 0 ? `Dazu geplant: ${formatEuro(plannedSum)}` : undefined} />
@@ -116,12 +121,12 @@ export function Reports({ route }: { route: string[] }) {
           <div className="feld-paar">
             <Field label={type === 'tag' ? 'Tag' : 'Von'}>
               {(id) => <input id={id} type="date" value={from} max={type === 'frei' ? to : undefined}
-                onChange={(e) => isDate(e.target.value) && navigate(periodPath(type, e.target.value, e.target.value > to ? e.target.value : to))} />}
+                onChange={(e) => isDate(e.target.value) && navigate(periodPath(type, monthStart, e.target.value, e.target.value > to ? e.target.value : to))} />}
             </Field>
             {type === 'frei' && (
               <Field label="Bis">
                 {(id) => <input id={id} type="date" value={to} min={from}
-                  onChange={(e) => isDate(e.target.value) && e.target.value >= from && navigate(periodPath('frei', from, e.target.value))} />}
+                  onChange={(e) => isDate(e.target.value) && e.target.value >= from && navigate(periodPath('frei', monthStart, from, e.target.value))} />}
               </Field>
             )}
           </div>
@@ -133,13 +138,13 @@ export function Reports({ route }: { route: string[] }) {
             <Donut slices={slices} label={isFuture ? 'Geplant' : onlyIncome ? 'Einnahmen' : 'Ausgaben'} emptyText="Nichts in diesem Zeitraum" />
           </section>
           <div>
-            {type === 'monat' && <MonthChart posten={posten} month={monthOf(from)} />}
-            {type === 'jahr' && <YearChart year={yearOf(from)} filter={filter} />}
+            {type === 'monat' && <MonthChart posten={posten} from={from} to={to} />}
+            {type === 'jahr' && <YearChart year={yearOf(shown)} filter={filter} />}
             {type === 'monat' && (
-              <Compare title={`Vergleich mit ${formatMonth(addMonths(monthOf(from), -1))}`} current={counted}
-                previous={previousMonth(data, monthOf(from), today, filter)} missing="Für den Vormonat gibt es keine Daten." data={data} />
+              <Compare title={`Vergleich mit ${formatMonth(addMonths(shown, -1))}`} current={counted}
+                previous={previousMonth(data, shown, today, filter)} missing="Für den Vormonat gibt es keine Daten." data={data} />
             )}
-            {type === 'jahr' && <CompareYear year={yearOf(from)} filter={filter} current={counted} />}
+            {type === 'jahr' && <CompareYear year={yearOf(shown)} filter={filter} current={counted} />}
           </div>
         </div>
         {type !== 'jahr' && (
@@ -153,15 +158,16 @@ export function Reports({ route }: { route: string[] }) {
   );
 }
 
-function MonthChart({ posten, month }: { posten: Posten[]; month: string }) {
+function MonthChart({ posten, from, to }: { posten: Posten[]; from: DateStr; to: DateStr }) {
   const expenses = posten.filter((p) => p.kind === 'ausgabe');
   if (expenses.length === 0) return null;
-  const columns: Column[] = Array.from({ length: daysInMonth(month) }, (_, i) => {
-    const date = `${month}-${String(i + 1).padStart(2, '0')}`;
+  const columns: Column[] = Array.from({ length: dayCount(from, to) }, (_, i) => {
+    const date = addDays(from, i);
+    const day = dayOf(date);
     const list = expenses.filter((p) => p.date === date);
     const f = figures(list);
     return {
-      key: date, tick: i === 0 || (i + 1) % 5 === 0 ? String(i + 1) : '', name: formatDay(date),
+      key: date, tick: i === 0 || (i > 2 && day % 5 === 0 && (date !== to || day === 30)) ? String(day) : '', name: formatDay(date),
       href: `#/berichte/tag/${date}`, planned: list.some((p) => p.status !== 'gebucht'),
       parts: [
         { key: 'fix', name: 'Fixkosten', color: 'akzent', amount: f.fixed },

@@ -1,7 +1,7 @@
 import { ChevronRight, CloudUpload } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { budgetFor, budgetsOf } from '../domain/budget.ts';
-import { formatDate, monthOf, today as localDate } from '../domain/dates.ts';
+import { formatDate, today as localDate } from '../domain/dates.ts';
 import { figures, postenOfMonth, slicesOf } from '../domain/posten.ts';
 import type { AppData } from '../domain/types.ts';
 import { useApp } from '../state/app.ts';
@@ -22,12 +22,12 @@ export function backupDue(data: AppData, now = Date.now()): boolean {
 }
 
 export function Overview() {
-  const { data, today, month, edit } = useApp();
+  const { data, today, thisMonth, month, edit } = useApp();
   const posten = useMemo(() => postenOfMonth(data, month, today), [data, month, today]);
   const f = figures(posten);
   const slices = useMemo(() => slicesOf(posten, data.categories), [posten, data.categories]);
   const budgets = useMemo(() => budgetsOf(data, month, posten), [data, month, posten]);
-  const anyBudget = budgets.length > 0 || data.categories.some((c) => budgetFor(c, monthOf(today)) !== null);
+  const anyBudget = budgets.length > 0 || data.categories.some((c) => budgetFor(c, thisMonth) !== null);
   const [sheet, setSheet] = useState<{ kind: 'liste' } | { kind: 'kategorie' | 'budget'; id: string } | null>(null);
   // Das erste Budget erscheint weiter oben als der Knopf dafür. Dann dorthin rollen.
   const isFirst = useRef(false);
@@ -39,7 +39,7 @@ export function Overview() {
     list.current?.querySelector('button')?.focus({ preventScroll: true });
   }, [sheet, budgets.length]);
   const chosen = sheet && sheet.kind !== 'liste' ? data.categories.find((c) => c.id === sheet.id) : undefined;
-  const planned = month > monthOf(today);
+  const planned = month > thisMonth;
   const recent = posten.filter((p) => !p.fix).slice(0, 5);
   const open = posten.filter((p) => p.fix && p.kind === 'ausgabe' && p.status !== 'gebucht').reverse();
   const openSum = open.reduce((s, p) => s + p.amount, 0);
@@ -96,7 +96,7 @@ export function Overview() {
         </div>
       </main>
       {sheet?.kind === 'liste' && <BudgetList onPick={(id) => setSheet({ kind: 'budget', id })} onClose={() => setSheet(null)} />}
-      {sheet?.kind === 'budget' && chosen && <BudgetEditor category={chosen} onClose={() => setSheet(null)} onSaved={() => { isFirst.current = budgets.length === 0 && month >= monthOf(today); }} />}
+      {sheet?.kind === 'budget' && chosen && <BudgetEditor category={chosen} onClose={() => setSheet(null)} onSaved={() => { isFirst.current = budgets.length === 0 && month >= thisMonth; }} />}
       {sheet?.kind === 'kategorie' && chosen && (
         <SliceSheet name={chosen.name} onClose={() => setSheet(null)}
           slices={[slices.find((s) => s.id === chosen.id) ?? { ...chosen, amount: 0, share: 0, posten: [] }]}>

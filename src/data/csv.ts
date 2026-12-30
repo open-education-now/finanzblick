@@ -1,5 +1,5 @@
-import { formatNumeric, lastDay, monthOf } from '../domain/dates.ts';
-import { postenBetween } from '../domain/posten.ts';
+import { formatNumeric, periodEnd, periodOf } from '../domain/dates.ts';
+import { monthStartOf, postenBetween } from '../domain/posten.ts';
 import type { AppData, Cent, DateStr } from '../domain/types.ts';
 
 /** Dezimalkomma ohne Tausenderpunkt, Ausgaben negativ. */
@@ -17,7 +17,8 @@ function csvText(value: string): string {
 /** Alle Buchungen bis Ende des laufenden Monats, dazu bereits erfasste künftige. */
 export function createCsv(data: AppData, today: DateStr): string {
   const dates = [...data.entries.map((e) => e.date), ...data.rules.map((r) => r.start)].sort();
-  const end = lastDay(monthOf(today));
+  const start = monthStartOf(data);
+  const end = periodEnd(periodOf(today, start), start);
   const names = new Map(data.categories.map((c) => [c.id, c.name]));
   const rows = [
     ...postenBetween(data, dates[0] ?? today, end, today),

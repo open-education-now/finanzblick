@@ -79,3 +79,12 @@
 - **Gespeichert wird das Budget an der Kategorie,** als Feld, das fehlen darf. Ältere App-Fassungen können neue Backups deshalb weiter lesen, zeigen aber keine Budgets.
 - **Zusammenführen** vereinigt die Verläufe. Haben beide Seiten ein Budget für denselben Monat, gilt das der zuletzt geänderten Kategorie.
 - **Spätere Budgets werden beim Speichern ersetzt.** Sie entstehen nur durch eine falsche Geräteuhr. Ob sie jetzt oder früher falsch ging, ist den Daten nicht anzusehen, deshalb fragt die App nach dem Datum.
+
+## Monatsbeginn
+
+- **Einstellbar vom 1. bis 28., Standard ist der 1.** Spätere Tage gibt es nicht in jedem Monat. Bis zum 28. liegt jeder Fälligkeitstag in jedem Zeitraum genau einmal.
+- **Name nach dem größeren Teil.** Beginnt der Monat nach dem 15., heißt er wie der Folgemonat: Der 26. März bis 25. April ist „April“. Unter dem Namen steht der genaue Zeitraum.
+- **Gilt für alle Monate, auch vergangene.** Ein Wechsel mitten im Verlauf ergäbe einen zu kurzen oder zu langen Monat. Buchungen ändern sich nicht, die Einteilung lässt sich jederzeit zurückstellen.
+- **Der Zahltag kann mitwandern.** Steht er noch auf dem voreingestellten 1., bietet die App an, ihn umzustellen. Jeder Monat behält sein Gehalt.
+- **Wochenenden spielen keine Rolle.** Das Gehalt zählt immer zum eingetragenen Zahltag, auch wenn es früher ankommt.
+- **Beim Zusammenführen bleibt der eigene Monatsbeginn,** wie alle Einstellungen. „Ersetzen“ übernimmt den aus dem Backup.

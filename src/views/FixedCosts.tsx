@@ -1,32 +1,34 @@
-import { formatDay, formatMonth, monthOf, yearOf, formatDate } from '../domain/dates.ts';
+import { formatDay, formatMonth, yearOf, formatDate } from '../domain/dates.ts';
 import { formatEuro } from '../domain/money.ts';
 import { figures, postenOfMonth } from '../domain/posten.ts';
-import { averagePerMonth, dueDate, hasEnded, INTERVAL_LABEL, nextDue, occurrence, versionFor } from '../domain/rules.ts';
+import { averagePerMonth, dueDate, dueMonth, hasEnded, INTERVAL_LABEL, nextDue, occurrence, versionFor } from '../domain/rules.ts';
 import type { Rule } from '../domain/types.ts';
 import { useApp } from '../state/app.ts';
 import { CategoryIcon } from '../ui/icons.tsx';
 import { Empty, Head, HeadValue, MonthPicker, Section } from '../ui/parts.tsx';
 
 export function FixedCosts() {
-  const { data, today, month, edit } = useApp();
+  const { data, today, monthStart, thisMonth, month, edit } = useApp();
+  const cal = (r: Rule) => dueMonth(r, month, monthStart);
   const rules = data.rules.filter((r) => r.kind === 'fix');
-  const due = rules.filter((r) => !hasEnded(r, month) && dueDate(r, month));
-  const other = rules.filter((r) => !hasEnded(r, month) && !dueDate(r, month));
-  const ended = rules.filter((r) => hasEnded(r, month));
+  const due = rules.filter((r) => !hasEnded(r, cal(r)) && dueDate(r, cal(r)));
+  const other = rules.filter((r) => !hasEnded(r, cal(r)) && !dueDate(r, cal(r)));
+  const ended = rules.filter((r) => hasEnded(r, cal(r)));
   const year = yearOf(month);
 
   const row = (rule: Rule) => {
-    const v = versionFor(rule, month);
-    const occ = occurrence(rule, month);
+    const m = cal(rule);
+    const v = versionFor(rule, m);
+    const occ = occurrence(rule, m);
     const category = data.categories.find((c) => c.id === v.categoryId);
     const next = nextDue(rule, today);
-    const skipped = rule.overrides[month]?.skipped;
+    const skipped = rule.overrides[m]?.skipped;
     const status = skipped ? 'ausgesetzt'
-      : occ && month === monthOf(today) && occ.date > today ? `noch offen bis ${formatDay(occ.date)}`
+      : occ && month === thisMonth && occ.date > today ? `noch offen bis ${formatDay(occ.date)}`
         : occ?.overridden ? 'Betrag weicht ab' : '';
     return (
       <li key={rule.id}>
-        <button type="button" className="zeile" onClick={() => edit({ mode: 'rule', rule, month })}>
+        <button type="button" className="zeile" onClick={() => edit({ mode: 'rule', rule, month: m })}>
           <CategoryIcon icon={category?.icon ?? 'dots'} color={category?.color ?? 'grau'} />
           <span className="zeile-text">
             <span className="zeile-titel">{rule.name}</span>
@@ -47,7 +49,7 @@ export function FixedCosts() {
     <>
       <Head title="Fixkosten">
         <MonthPicker />
-        <HeadValue label="Fixkosten im Monat" cents={figures(postenOfMonth(data, month, today)).fixed} planned={month > monthOf(today)}
+        <HeadValue label="Fixkosten im Monat" cents={figures(postenOfMonth(data, month, today)).fixed} planned={month > thisMonth}
           sub={`Im Schnitt ${formatEuro(averagePerMonth(rules, year))} pro Monat (${year})`} />
       </Head>
       <main className="inhalt">

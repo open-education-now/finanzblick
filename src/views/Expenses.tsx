@@ -1,13 +1,13 @@
 import { Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { formatDay, monthOf, weekday } from '../domain/dates.ts';
+import { formatDay, weekday } from '../domain/dates.ts';
 import { figures, type Posten, postenOfMonth } from '../domain/posten.ts';
 import { formatEuro, formatPlain } from '../domain/money.ts';
 import { useApp } from '../state/app.ts';
 import { Amount, Empty, Head, HeadValue, MonthPicker, PostenList } from '../ui/parts.tsx';
 
 export function Expenses() {
-  const { data, today, month, edit } = useApp();
+  const { data, today, thisMonth, month, edit } = useApp();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
   const all = useMemo(
@@ -31,7 +31,7 @@ export function Expenses() {
     <>
       <Head title="Ausgaben">
         <MonthPicker />
-        <HeadValue label="Ausgaben" cents={f.expenses} planned={month > monthOf(today)}
+        <HeadValue label="Ausgaben" cents={f.expenses} planned={month > thisMonth}
           sub={`${formatEuro(f.fixed)} fix · ${formatEuro(f.variable)} variabel`} />
       </Head>
       <main className="inhalt">

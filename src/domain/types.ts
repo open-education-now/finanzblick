@@ -94,6 +94,8 @@ export interface Settings extends Base {
   lockAfter: number;
   /** Tage zwischen Backup-Erinnerungen, 0 = aus. */
   backupEvery: number;
+  /** Tag, an dem ein Monat in allen Auswertungen beginnt. Fehlt: am 1. */
+  monthStart?: number;
   lastBackupAt: number | null;
   /** Gemerktes Backup-Passwort. Liegt nur verschlüsselt auf diesem Gerät, nie im Backup. */
   backupPassword: string | null;

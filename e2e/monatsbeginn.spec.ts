@@ -1,0 +1,75 @@
+import { expect, test, type Page } from '@playwright/test';
+import { addExpense, euro, goTo, PIN, setup, unlock } from './helpers.ts';
+
+const left = (page: Page) => page.locator('.kopf-zahl');
+
+async function beginOn(page: Page, day: string) {
+  await page.goto('./#/einstellungen/monatsbeginn');
+  await page.getByLabel('Beginn').selectOption(day);
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByText(`Monat beginnt am ${day}.`)).toBeVisible();
+}
+
+test('Monat beginnt am Zahltag, bleibt nach dem Neustart und lässt sich rückgängig machen', async ({ page }) => {
+  await setup(page, { salary: '2500', fix: { Miete: '800' }, start: { year: 2027, month: 1 } });
+  await addExpense(page, '100', 'Lebensmittel', { date: '2027-02-27' });
+  await addExpense(page, '50', 'Lebensmittel', { date: '2027-03-10' });
+  await expect(left(page)).toHaveText(euro('1.650,00'));
+
+  await beginOn(page, '26');
+  await page.goto('./#/uebersicht');
+  await expect(page.getByRole('button', { name: /Monat wählen/ })).toContainText('26. Februar – 25. März');
+  await expect(left(page)).toHaveText(euro('1.550,00'));
+  await page.getByRole('button', { name: 'Nächster Monat' }).click();
+  await expect(left(page)).toHaveText(euro('1.700,00'));
+  await expect(page.locator('.kopf')).toContainText('Geplant');
+
+  await goTo(page, 'Einnahmen');
+  await expect(page.locator('main').getByRole('button', { name: /^April/ })).toContainText('am 26. März');
+  await page.locator('main').getByRole('button', { name: /^April/ }).click();
+  await page.getByLabel('Betrag (netto)').fill('2600');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.locator('main').getByRole('button', { name: /^März/ })).toContainText(euro('2.500,00'));
+  await expect(page.locator('main').getByRole('button', { name: /^April/ })).toContainText(euro('2.600,00'));
+
+  await page.goto('./#/berichte/monat/2027-03');
+  await expect(page.locator('.zeitwahl')).toContainText('März 2027');
+  await expect(left(page)).toHaveText(euro('950,00'));
+  await page.getByRole('link', { name: 'Vor', exact: true }).click();
+  await expect(page.locator('.zeitwahl')).toContainText('April 2027');
+  await page.getByRole('button', { name: 'Jahr', exact: true }).click();
+  await expect(page.locator('.zeitwahl')).toContainText('26. Dezember – 25. Dezember');
+
+  await page.reload();
+  await unlock(page, PIN);
+  await page.goto('./#/uebersicht');
+  await expect(left(page)).toHaveText(euro('1.550,00'));
+});
+
+test('Monatsbeginn: Rückgängig stellt Beginn und Zahltag wieder her', async ({ page }) => {
+  await setup(page, { salary: '2500' });
+  await beginOn(page, '26');
+  await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await page.goto('./#/einnahmen/gehalt');
+  await expect(page.locator('main').getByRole('button', { name: /^März/ })).toContainText('aktueller Monat');
+  await expect(page.locator('main').getByRole('button', { name: /^März/ })).not.toContainText('26.');
+  await page.goto('./#/einstellungen');
+  await expect(page.getByRole('link', { name: /Monatsbeginn/ })).toContainText('wie im Kalender');
+});
+
+test('Fixkosten vor dem Monatswechsel heißen nach dem Monat, für den sie zählen', async ({ page }) => {
+  await setup(page, { fix: { Miete: '800' }, start: { year: 2027, month: 1 } });
+  await beginOn(page, '26');
+  await page.goto('./#/fixkosten');
+  await page.getByRole('button', { name: /^Miete/ }).click();
+  await page.getByLabel('Fälligkeitstag').selectOption('28');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByRole('button', { name: /^Ab diesem Monat/ }).click();
+  await page.getByRole('button', { name: 'Nächster Monat' }).click();
+  await page.getByRole('button', { name: /^Miete/ }).click();
+  await page.getByRole('button', { name: 'Im April 2027 aussetzen' }).click();
+  await expect(page.locator('main')).toContainText('ausgesetzt');
+  await expect(left(page)).toHaveText(euro('0,00'));
+  await page.getByRole('button', { name: 'Nächster Monat' }).click();
+  await expect(left(page)).toHaveText(euro('800,00'));
+});

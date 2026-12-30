@@ -5,7 +5,6 @@ import { createCsv } from '../data/csv.ts';
 import { changePin, renewRecoveryCode } from '../data/vault.ts';
 import { setBudget } from '../domain/budget.ts';
 import { schemeName, STANDARD_SCHEME } from '../domain/colors.ts';
-import { monthOf } from '../domain/dates.ts';
 import { COLORS } from '../domain/defaults.ts';
 import { INTERVAL_LABEL, INTERVALS } from '../domain/rules.ts';
 import type { Category, Interval, Preset, Theme } from '../domain/types.ts';
@@ -17,6 +16,7 @@ import { NewSecret, PinField, RecoveryCode, rememberSecretKind } from '../ui/Sec
 import { Confirm, Sheet } from '../ui/Sheet.tsx';
 import { ColorPage } from './Colors.tsx';
 import { BackupPage, download, fileName } from './Backup.tsx';
+import { MonthStartPage } from './MonthStart.tsx';
 import { InstallGuide } from './Install.tsx';
 import { backupDate } from './Overview.tsx';
 
@@ -42,6 +42,7 @@ export function Settings({ page }: { page?: string }) {
     case 'backup': return <BackupPage />;
     case 'farben': return <ColorPage />;
     case 'kategorien': return <Categories />;
+    case 'monatsbeginn': return <MonthStartPage />;
     case 'sicherheit': return <Security />;
     case 'installation':
       return <><Head title="Installation" back="#/einstellungen" /><main className="inhalt"><section className="block"><InstallGuide /></section></main></>;
@@ -50,7 +51,7 @@ export function Settings({ page }: { page?: string }) {
 }
 
 function Main() {
-  const { data, store, today, notify, lock } = useApp();
+  const { data, store, today, monthStart, notify, lock } = useApp();
   const [status, setStatus] = useState<StorageStatus | null>(null);
   const [ask, setAsk] = useState<'csv' | 'loeschen' | null>(null);
   useEffect(() => {
@@ -72,6 +73,7 @@ function Main() {
           <ul className="liste">
             <LinkRow href="#/einstellungen/backup" title="Backup" sub={`Letztes Backup: ${backupDate(data.settings.lastBackupAt)}`} />
             <LinkRow href="#/einstellungen/kategorien" title="Kategorien" sub="Hinzufügen, umbenennen, sortieren" />
+            <LinkRow href="#/einstellungen/monatsbeginn" title="Monatsbeginn" sub={monthStart === 1 ? 'Am 1., wie im Kalender' : `Am ${monthStart}. des Monats`} />
             <LinkRow href="#/einstellungen/sicherheit" title="PIN und Sperre" sub="PIN ändern, automatische Sperre, Code" />
             <LinkRow href="#/einstellungen/installation" title="Auf dem Homebildschirm installieren" />
             <li>
@@ -280,7 +282,7 @@ function Categories() {
 }
 
 function CategoryEditor({ category, onClose }: { category: Category | null; onClose: () => void }) {
-  const { data, save, today } = useApp();
+  const { data, save, thisMonth } = useApp();
   const unusedColor = COLORS.find(([key]) => !data.categories.some((c) => c.color === key && !c.archived))?.[0] ?? 'grau';
   const [name, setName] = useState(category?.name ?? '');
   const [color, setColor] = useState(category?.color ?? unusedColor);
@@ -350,7 +352,7 @@ function CategoryEditor({ category, onClose }: { category: Category | null; onCl
         <button type="button" className="knopf leise breit" onClick={() => void finish({ put: [{ ...category, archived: false }] }, 'Kategorie wieder aktiv')}>Wieder verwenden</button>
       ) : used ? (
         <>
-          <button type="button" className="knopf leise breit" onClick={() => void finish({ put: [{ ...setBudget(category, monthOf(today), null), archived: true }] }, 'Kategorie archiviert')}>Archivieren</button>
+          <button type="button" className="knopf leise breit" onClick={() => void finish({ put: [{ ...setBudget(category, thisMonth, null), archived: true }] }, 'Kategorie archiviert')}>Archivieren</button>
           <p className="feld-hinweis">Es gibt schon Buchungen dazu. Archivierte Kategorien bleiben in alten Auswertungen erhalten.</p>
         </>
       ) : (

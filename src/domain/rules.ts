@@ -1,4 +1,4 @@
-import { addMonths, dateInMonth, firstDay, lastDay, monthIndex, monthOf, monthsOfYear } from './dates.ts';
+import { addMonths, dateInMonth, firstDay, lastDay, monthIndex, monthOf, monthsOfYear, periodOf, periodStart } from './dates.ts';
 import { sum } from './money.ts';
 import type { Cent, DateStr, Interval, MonthStr, Rule, RuleTerms, RuleVersion } from './types.ts';
 
@@ -56,6 +56,17 @@ export function occurrence(rule: Rule, m: MonthStr): Occurrence | null {
     overridden: override?.amount !== undefined,
     inBudget: countsInBudget(v),
   };
+}
+
+/** Zeitraum, für den eine Fälligkeit im Kalendermonat `m` zählt. */
+export const periodOfDue = (rule: Rule, m: MonthStr, start: number): MonthStr =>
+  periodOf(dateInMonth(m, versionFor(rule, m).dueDay), start);
+
+/** Kalendermonat, dessen Fälligkeit in den Zeitraum `period` fällt. Fassungen und Abweichungen stehen immer am Kalendermonat. */
+export function dueMonth(rule: Rule, period: MonthStr, start: number): MonthStr {
+  const first = monthOf(periodStart(period, start));
+  const candidates = [addMonths(first, 1), first];
+  return candidates.find((m) => periodOfDue(rule, m, start) === period) ?? period;
 }
 
 /** Nächste Fälligkeit ab einem Tag (einschließlich). */
@@ -145,5 +156,37 @@ export function setSalaryFrom(rule: Rule, m: MonthStr, amount: Cent, dueDay: num
     ...rule,
     start: firstDay(m),
     versions: [{ ...first, from: m, amount, dueDay }, ...rule.versions.map((v) => ({ ...v, dueDay }))],
+  };
+}
+
+/** Gehaltsänderung ab einem Zeitraum, der nicht am 1. beginnt. */
+export function setSalaryInPeriod(rule: Rule, period: MonthStr, start: number, amount: Cent, dueDay: number): Rule {
+  const old = dueMonth(rule, period, start);
+  // Rückt der Zahltag in den Kalendermonat danach vor, entfällt die alte Zahlung desselben Zeitraums.
+  const next = addMonths(old, 1);
+  if (periodOf(dateInMonth(next, dueDay), start) !== period) return setSalaryFrom(rule, old, amount, dueDay);
+  return skipMonth(setSalaryFrom(rule, next, amount, dueDay), old);
+}
+
+/** Der Zahltag wurde nie eingestellt und steht noch auf dem 1. */
+export const hasDefaultPayday = (rule: Rule): boolean => rule.versions.every((v) => v.dueDay === 1);
+
+/**
+ * Stellt den Zahltag vom 1. auf den Beginn des Zeitraums um, auch rückwirkend. Jeder Monat behält dabei sein Gehalt.
+ * Die alten Monate werden mitgeschrieben, sonst brächte ein älteres Backup beim Zusammenführen den 1. zurück.
+ */
+export function movePayday(rule: Rule, start: number): Rule {
+  const back = monthIndex(periodStart('2000-02', start).slice(0, 7)) - monthIndex('2000-02');
+  const from = (m: MonthStr) => addMonths(m, back);
+  const versions = new Map(rule.versions.map((v) => [v.from, { ...v, dueDay: start }]));
+  for (const v of rule.versions) versions.set(from(v.from), { ...v, from: from(v.from), dueDay: start });
+  const sorted = [...versions.values()].sort((a, b) => (a.from < b.from ? -1 : 1));
+  const amountIn = (m: MonthStr) => rule.versions.findLast((v) => v.from <= addMonths(m, -back))?.amount;
+  const overrides: Rule['overrides'] = Object.fromEntries(Object.keys(rule.overrides).map((m) => [m, {}]));
+  for (const [m, o] of Object.entries(rule.overrides)) overrides[from(m)] = o;
+  return {
+    ...rule, overrides,
+    start: back === 0 ? rule.start : dateInMonth(from(monthOf(rule.start)), start),
+    versions: sorted.map((v) => ({ ...v, amount: amountIn(v.from) ?? v.amount })),
   };
 }

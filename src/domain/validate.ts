@@ -1,4 +1,4 @@
-import { isDate, isMonth, monthOf } from './dates.ts';
+import { isDate, isMonth, monthOf, MAX_MONTH_START } from './dates.ts';
 import type { Rec } from './types.ts';
 
 type Obj = Record<string, unknown>;
@@ -68,7 +68,8 @@ export function isRecord(r: unknown): r is Rec {
         oneOf(r.theme, 'system', 'hell', 'dunkel') && (r.scheme === undefined || isScheme(r.scheme)) && isCount(r.lockAfter) && isCount(r.backupEvery) &&
         (r.lastBackupAt === null || isTime(r.lastBackupAt)) &&
         (r.backupPassword === null || isStr(r.backupPassword)) && typeof r.onboarded === 'boolean' &&
-        (r.tour === undefined || typeof r.tour === 'boolean')
+        (r.tour === undefined || typeof r.tour === 'boolean') &&
+        (r.monthStart === undefined || (isCount(r.monthStart) && (r.monthStart as number) >= 1 && (r.monthStart as number) <= MAX_MONTH_START))
       );
     default:
       return false;

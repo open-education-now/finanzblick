@@ -3,12 +3,12 @@ import type { Change } from '../data/store.ts';
 import { budgetFor, budgetState } from '../domain/budget.ts';
 import { CATEGORY_HINTS } from '../domain/defaults.ts';
 import {
-  firstDay, formatDate, formatMonth, isDate, monthIndex, monthOf,
+  firstDay, formatDate, formatMonth, isDate, monthIndex, monthOf, periodOf, periodStart,
 } from '../domain/dates.ts';
 import { formatEuro, formatPlain, parseAmount } from '../domain/money.ts';
 import { postenOfMonth } from '../domain/posten.ts';
 import {
-  anchorOptions, countsInBudget, changeFrom, changeOnly, clearOverride, dueDate, endBefore, INTERVAL_LABEL, INTERVALS, nextDue, occurrence,
+  anchorOptions, countsInBudget, changeFrom, changeOnly, clearOverride, dueDate, endBefore, INTERVAL_LABEL, INTERVALS, nextDue, occurrence, periodOfDue,
   removeVersion, skipMonth, versionFor, withStart,
 } from '../domain/rules.ts';
 import type { AppData, Category, Entry, Interval, Kind, MonthStr, Rule, RuleTerms } from '../domain/types.ts';
@@ -59,10 +59,10 @@ function sortedCategories(data: AppData, keep: string | null): Category[] {
     .sort((a, b) => (last.get(b.id) ?? 0) - (last.get(a.id) ?? 0) || a.order - b.order);
 }
 
-function initialDraft(target: Target, month: MonthStr, today: string): Draft {
+function initialDraft(target: Target, month: MonthStr, monthStart: number, today: string): Draft {
   const base: Draft = {
     kind: 'ausgabe', fix: false, fixTouched: false, intervalTouched: false, amount: '', categoryId: null, date: today, note: '',
-    interval: 1, start: firstDay(month), end: '', dueDay: 1, anchor: month, inBudget: null,
+    interval: 1, start: target.mode === 'neu' ? periodStart(month, monthStart) : firstDay(month), end: '', dueDay: 1, anchor: month, inBudget: null,
   };
   if (target.mode === 'neu') {
     return pendingDraft ?? {
@@ -94,12 +94,15 @@ function scopeMonth(rule: Rule, month: MonthStr): MonthStr {
 }
 
 export function Editor({ target, onClose }: { target: Target; onClose: () => void }) {
-  const { data, today, month: viewMonth, save } = useApp();
+  const { data, today, monthStart, month: viewMonth, save } = useApp();
   const rule = target.mode === 'rule' ? target.rule : null;
   const entry = target.mode === 'entry' ? target.entry : null;
   const month = target.mode === 'rule' ? scopeMonth(target.rule, target.month) : viewMonth;
 
-  const [draft, setDraft] = useState(() => initialDraft(target, month, today));
+  /** Fälligkeiten heißen nach dem Monat, für den sie zählen. */
+  const nameOf = (m: MonthStr) => formatMonth(rule ? periodOfDue(rule, m, monthStart) : m);
+
+  const [draft, setDraft] = useState(() => initialDraft(target, month, monthStart, today));
   const [errors, setErrors] = useState<Partial<Record<'amount' | 'category' | 'date' | 'end' | 'save', string>>>({});
   const [keypad, setKeypad] = useState(isTouch);
   const [askScope, setAskScope] = useState<Partial<RuleTerms> | null>(null);
@@ -230,19 +233,19 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
       <Sheet title="Ab wann gilt die Änderung?" onClose={() => setAskScope(null)}>
         <div className="stapel">
           <button type="button" className="auswahl" disabled={busy || !onlyAmount || !due}
-            onClick={() => void store({ put: [changeOnly(withFrame(rule), month, askScope.amount ?? 0)] }, `Nur ${formatMonth(month)} geändert`)}>
+            onClick={() => void store({ put: [changeOnly(withFrame(rule), month, askScope.amount ?? 0)] }, `Nur ${nameOf(month)} geändert`)}>
             <strong>Nur dieser Monat</strong>
             <span>
               {!onlyAmount ? 'Geht nur, wenn sich allein der Betrag ändert.'
-                : !due ? `Im ${formatMonth(month)} ist nichts fällig.`
-                  : `Gilt nur im ${formatMonth(month)}, danach wieder wie bisher.`}
+                : !due ? `Im ${nameOf(month)} ist nichts fällig.`
+                  : `Gilt nur im ${nameOf(month)}, danach wieder wie bisher.`}
             </span>
           </button>
           <button type="button" className="auswahl" disabled={busy}
-            onClick={() => void store({ put: [changeFrom(withFrame(rule), month, askScope)] }, `Ab ${formatMonth(month)} geändert`)}>
+            onClick={() => void store({ put: [changeFrom(withFrame(rule), month, askScope)] }, `Ab ${nameOf(month)} geändert`)}>
             <strong>Ab diesem Monat</strong>
             <span>
-              Gilt ab {formatMonth(month)}. Frühere Monate bleiben unverändert.
+              Gilt ab {nameOf(month)}. Frühere Monate bleiben unverändert.
               {past && ' Achtung: Das ändert auch die Monate von dort bis heute.'}
             </span>
           </button>
@@ -255,7 +258,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
   const title = target.mode === 'neu' ? 'Neuer Eintrag' : isFix ? 'Fixkosten bearbeiten' : income ? 'Einnahme bearbeiten' : 'Ausgabe bearbeiten';
   const parsed = parseAmount(draft.amount);
   // Nur bei einmaligen Ausgaben. Die bearbeitete Buchung selbst zählt nicht doppelt.
-  const budgetMonth = !income && !isFix && !rule && isDate(draft.date) ? monthOf(draft.date) : null;
+  const budgetMonth = !income && !isFix && !rule && isDate(draft.date) ? periodOf(draft.date, monthStart) : null;
   const budget = category && budgetMonth ? budgetFor(category, budgetMonth) : null;
   const budgetHint = category && budgetMonth && budget !== null && (
     <BudgetHint id="budget-hinweis" amount={parsed ?? 0} month={budgetMonth}
@@ -326,7 +329,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
             options={[['einmalig', 'Einmalig'], ['fix', 'Fixkosten']]} />
         )}
         {rule && !isFix && (
-          <p className="feld-hinweis">Beim Speichern enden die Fixkosten vor {formatMonth(month)}. Für diesen Monat entsteht eine einmalige Ausgabe.</p>
+          <p className="feld-hinweis">Beim Speichern enden die Fixkosten vor {nameOf(month)}. Für diesen Monat entsteht eine einmalige Ausgabe.</p>
         )}
 
         {!isFix && (
@@ -392,7 +395,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
       </form>
 
       {rule && isFix && (
-        <RuleActions rule={rule} month={month} thisMonth={monthOf(today)} onStore={store} onConfirm={setConfirm} />
+        <RuleActions rule={rule} month={month} nameOf={nameOf} thisMonth={monthOf(today)} onStore={store} onConfirm={setConfirm} />
       )}
       {entry && (
         <button type="button" className="knopf leise gefahr-text breit" disabled={busy}
@@ -402,7 +405,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
       )}
       {rule && confirm === 'beenden' && (
         <Confirm title="Fixkosten beenden?" action="Beenden" onClose={() => setConfirm(null)}
-          text={`„${rule.name}“ zählt ab ${formatMonth(month)} nicht mehr. Frühere Monate bleiben unverändert.`}
+          text={`„${rule.name}“ zählt ab ${nameOf(month)} nicht mehr. Frühere Monate bleiben unverändert.`}
           onConfirm={() => {
             const ended = endBefore(rule, month);
             void store(ended ? { put: [ended] } : { del: [rule.id] }, 'Fixkosten beendet');
@@ -417,8 +420,8 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
   );
 }
 
-function RuleActions({ rule, month, thisMonth, onStore, onConfirm }: {
-  rule: Rule; month: MonthStr; thisMonth: MonthStr;
+function RuleActions({ rule, month, nameOf, thisMonth, onStore, onConfirm }: {
+  rule: Rule; month: MonthStr; nameOf: (m: MonthStr) => string; thisMonth: MonthStr;
   onStore: (c: Change, message: string) => Promise<void>;
   onConfirm: (what: 'beenden' | 'loeschen') => void;
 }) {
@@ -429,7 +432,7 @@ function RuleActions({ rule, month, thisMonth, onStore, onConfirm }: {
       <ul className="verlauf">
         {rule.versions.map((v) => (
           <li key={v.from}>
-            <span>ab {formatMonth(v.from)}</span>
+            <span>ab {nameOf(v.from)}</span>
             <Amount cents={v.amount} />
             {v.from > thisMonth && rule.versions.length > 1 && v !== rule.versions[0] && (
               <button type="button" className="text-knopf" onClick={() => void onStore({ put: [removeVersion(rule, v.from)] }, 'Geplante Änderung entfernt')}>
@@ -440,7 +443,7 @@ function RuleActions({ rule, month, thisMonth, onStore, onConfirm }: {
         ))}
         {Object.entries(rule.overrides).sort(([a], [b]) => (a < b ? -1 : 1)).map(([m, o]) => (
           <li key={m}>
-            <span>nur {formatMonth(m)}</span>
+            <span>nur {nameOf(m)}</span>
             {o.skipped ? <span>ausgesetzt</span> : <Amount cents={o.amount ?? 0} />}
           </li>
         ))}
@@ -448,14 +451,14 @@ function RuleActions({ rule, month, thisMonth, onStore, onConfirm }: {
       <div className="stapel">
         {override ? (
           <button type="button" className="knopf leise" onClick={() => void onStore({ put: [clearOverride(rule, month)] }, 'Abweichung entfernt')}>
-            Abweichung im {formatMonth(month)} entfernen
+            Abweichung im {nameOf(month)} entfernen
           </button>
         ) : dueDate(rule, month) && (
-          <button type="button" className="knopf leise" onClick={() => void onStore({ put: [skipMonth(rule, month)] }, `Im ${formatMonth(month)} ausgesetzt`)}>
-            Im {formatMonth(month)} aussetzen
+          <button type="button" className="knopf leise" onClick={() => void onStore({ put: [skipMonth(rule, month)] }, `Im ${nameOf(month)} ausgesetzt`)}>
+            Im {nameOf(month)} aussetzen
           </button>
         )}
-        <button type="button" className="knopf leise" onClick={() => onConfirm('beenden')}>Ab {formatMonth(month)} beenden</button>
+        <button type="button" className="knopf leise" onClick={() => onConfirm('beenden')}>Ab {nameOf(month)} beenden</button>
         <button type="button" className="knopf leise gefahr-text" onClick={() => onConfirm('loeschen')}>Komplett löschen</button>
       </div>
     </div>

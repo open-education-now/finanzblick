@@ -1,5 +1,5 @@
 import {
-  addMonths, firstDay, lastDay, monthOf, monthsBetween, monthsOfYear, yearOf,
+  addMonths, monthNumber, monthOf, monthsBetween, monthsOfYear, periodEnd, periodOf, periodStart, yearOf,
 } from './dates.ts';
 import { permilles, sum } from './money.ts';
 import { occurrence } from './rules.ts';
@@ -25,9 +25,13 @@ export interface Posten {
   offBudget?: boolean;
 }
 
+/** Tag, an dem ein Monat in den Auswertungen beginnt. */
+export const monthStartOf = (data: AppData): number => data.settings.monthStart ?? 1;
+
 /** Alle Einnahmen und Ausgaben eines Zeitraums. Jede Regel zählt je Monat höchstens einmal. */
 export function postenBetween(data: AppData, from: DateStr, to: DateStr, today: DateStr): Posten[] {
-  const thisMonth = monthOf(today);
+  const start = monthStartOf(data);
+  const thisMonth = periodOf(today, start);
   const result: Posten[] = [];
 
   for (const e of data.entries) {
@@ -35,7 +39,7 @@ export function postenBetween(data: AppData, from: DateStr, to: DateStr, today: 
     result.push({
       key: e.id, kind: e.kind, fix: false, amount: e.amount, date: e.date,
       categoryId: e.categoryId, title: e.note, createdAt: e.createdAt, entryId: e.id,
-      status: monthOf(e.date) > thisMonth ? 'geplant' : 'gebucht',
+      status: periodOf(e.date, start) > thisMonth ? 'geplant' : 'gebucht',
     });
   }
 
@@ -48,7 +52,7 @@ export function postenBetween(data: AppData, from: DateStr, to: DateStr, today: 
         key: `${rule.id}:${m}`, kind: rule.kind === 'gehalt' ? 'einnahme' : 'ausgabe', fix: true,
         amount: occ.amount, date: occ.date, categoryId: occ.categoryId, title: rule.name,
         createdAt: rule.createdAt, ruleId: rule.id, offBudget: !occ.inBudget,
-        status: m > thisMonth ? 'geplant' : occ.date > today ? 'offen' : 'gebucht',
+        status: periodOf(occ.date, start) > thisMonth ? 'geplant' : occ.date > today ? 'offen' : 'gebucht',
       });
     }
   }
@@ -56,7 +60,7 @@ export function postenBetween(data: AppData, from: DateStr, to: DateStr, today: 
 }
 
 export const postenOfMonth = (data: AppData, m: MonthStr, today: DateStr): Posten[] =>
-  postenBetween(data, firstDay(m), lastDay(m), today);
+  postenBetween(data, periodStart(m, monthStartOf(data)), periodEnd(m, monthStartOf(data)), today);
 
 export interface Figures {
   income: Cent;
@@ -148,7 +152,7 @@ export interface YearMonth {
 export function yearMonths(data: AppData, year: number, today: DateStr, filter: Filter): YearMonth[] {
   return monthsOfYear(year).map((month) => {
     const posten = applyFilter(postenOfMonth(data, month, today), filter);
-    return { month, planned: month > monthOf(today), posten, figures: figures(posten) };
+    return { month, planned: month > periodOf(today, monthStartOf(data)), posten, figures: figures(posten) };
   });
 }
 
@@ -162,7 +166,8 @@ export function splitPlanned(posten: Posten[]): { actual: Posten[]; planned: Pos
 
 /** Frühester Monat mit Daten, für „keine Daten im Vormonat“. */
 export function firstDataMonth(data: AppData): MonthStr | null {
-  const months = [...data.entries.map((e) => monthOf(e.date)), ...data.rules.map((r) => monthOf(r.start))];
+  const start = monthStartOf(data);
+  const months = [...data.entries.map((e) => e.date), ...data.rules.map((r) => r.start)].map((d) => periodOf(d, start));
   return months.length ? months.reduce((a, b) => (a < b ? a : b)) : null;
 }
 
@@ -181,8 +186,10 @@ export function previousYear(
 ): { posten: Posten[]; until: number } | null {
   const first = firstDataMonth(data);
   if (first === null || year - 1 < yearOf(first)) return null;
-  const until = year === yearOf(today) ? Number(today.slice(5, 7)) : 12;
-  const from = `${year - 1}-01-01`;
-  const to = lastDay(`${year - 1}-${String(until).padStart(2, '0')}`);
+  const start = monthStartOf(data);
+  const now = periodOf(today, start);
+  const until = year === yearOf(now) ? monthNumber(now) : 12;
+  const from = periodStart(`${year - 1}-01`, start);
+  const to = periodEnd(`${year - 1}-${String(until).padStart(2, '0')}`, start);
   return { posten: applyFilter(postenBetween(data, from, to, today), filter), until };
 }

@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, Settings, TriangleAlert } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
 import {
-  addMonths, formatDay, formatMonth, monthNumber, monthOf, MONTHS, MONTHS_SHORT, monthsOfYear, yearOf,
+  addMonths, formatDay, formatMonth, formatRange, monthNumber, MONTHS, MONTHS_SHORT, monthsOfYear, periodEnd, periodStart, yearOf,
 } from '../domain/dates.ts';
 import { formatEuro, formatPermille } from '../domain/money.ts';
 import type { Posten, Slice } from '../domain/posten.ts';
@@ -52,7 +52,7 @@ export function HeadValue({ label, cents, sub, planned }: {
 }
 
 export function MonthPicker() {
-  const { month, setMonth, today } = useApp();
+  const { month, setMonth, monthStart, thisMonth } = useApp();
   const [open, setOpen] = useState(false);
   return (
     <div className="zeitwahl">
@@ -61,6 +61,7 @@ export function MonthPicker() {
       </button>
       <button type="button" className="zeitwahl-label" onClick={() => setOpen(true)} aria-label={`${formatMonth(month)}, Monat wählen`}>
         {formatMonth(month)}
+        {monthStart !== 1 && <small>{formatRange(periodStart(month, monthStart), periodEnd(month, monthStart))}</small>}
       </button>
       <button type="button" className="icon-knopf" aria-label="Nächster Monat" onClick={() => setMonth(addMonths(month, 1))}>
         <ChevronRight size={22} />
@@ -68,7 +69,7 @@ export function MonthPicker() {
       {open && (
         <MonthSheet
           value={month}
-          current={monthOf(today)}
+          current={thisMonth}
           onClose={() => setOpen(false)}
           onPick={(m) => {
             setMonth(m);

@@ -1,7 +1,7 @@
 import { ChevronRight, TriangleAlert } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { budgetFor, budgetState, type BudgetState, setBudget } from '../domain/budget.ts';
-import { addMonths, formatMonth, monthNumber, monthOf, MONTHS } from '../domain/dates.ts';
+import { addMonths, formatMonth, monthNumber, MONTHS } from '../domain/dates.ts';
 import { formatEuro, formatPlain, parseAmount } from '../domain/money.ts';
 import { postenOfMonth } from '../domain/posten.ts';
 import type { Category, Cent, MonthStr } from '../domain/types.ts';
@@ -50,7 +50,7 @@ function BudgetInfo({ state, phase, title }: { state: BudgetState; phase: Phase;
 export function BudgetBlock({ states, month, onOpen, onEdit }: {
   states: BudgetState[]; month: MonthStr; onOpen: (categoryId: string) => void; onEdit: () => void;
 }) {
-  const { today } = useApp();
+  const { thisMonth } = useApp();
   return (
     <Section title="Budgets" action={<button type="button" className="text-knopf" aria-label="Budgets bearbeiten" onClick={onEdit}>Bearbeiten</button>}>
       <ul className="liste" aria-label="Budgets">
@@ -58,7 +58,7 @@ export function BudgetBlock({ states, month, onOpen, onEdit }: {
           <li key={s.category.id}>
             <button type="button" className="budget-zeile" onClick={() => onOpen(s.category.id)}>
               <CategoryIcon icon={s.category.icon} color={s.category.color} />
-              <BudgetInfo state={s} phase={phaseOf(month, monthOf(today))} title={s.category.name} />
+              <BudgetInfo state={s} phase={phaseOf(month, thisMonth)} title={s.category.name} />
             </button>
           </li>
         ))}
@@ -71,17 +71,17 @@ export function BudgetBlock({ states, month, onOpen, onEdit }: {
 export function BudgetBox({ category, state, month, onEdit }: {
   category: Category; state: BudgetState | undefined; month: MonthStr; onEdit: () => void;
 }) {
-  const { today } = useApp();
-  const current = budgetFor(category, monthOf(today));
+  const { thisMonth } = useApp();
+  const current = budgetFor(category, thisMonth);
   // Geändert wird immer ab dem laufenden Monat. In anderen Monaten steht das dabei.
-  const since = month === monthOf(today) ? '' : `ab ${formatMonth(monthOf(today))} `;
+  const since = month === thisMonth ? '' : `ab ${formatMonth(thisMonth)} `;
   const label = `Budget ${since}${current === null ? 'festlegen' : 'ändern'}`;
   // Bei reinen Fixkosten und Archiviertem nur anbieten, was es schon gibt.
   const offer = current !== null || (category.preset !== 'fix' && !category.archived);
   if (!state && !offer) return null;
   return (
     <div className="budget-kasten">
-      {state && <BudgetInfo state={state} phase={phaseOf(month, monthOf(today))} title="Budget" />}
+      {state && <BudgetInfo state={state} phase={phaseOf(month, thisMonth)} title="Budget" />}
       {offer && <button type="button" className="knopf leise breit" onClick={onEdit}>{label}</button>}
     </div>
   );
@@ -89,8 +89,7 @@ export function BudgetBox({ category, state, month, onEdit }: {
 
 /** Auswahl der Kategorie. Gezeigt wird immer das Budget des laufenden Monats, denn nur das lässt sich ändern. */
 export function BudgetList({ onPick, onClose }: { onPick: (categoryId: string) => void; onClose: () => void }) {
-  const { data, today } = useApp();
-  const thisMonth = monthOf(today);
+  const { data, thisMonth } = useApp();
   const active = data.categories.filter((c) => !c.archived || budgetFor(c, thisMonth) !== null);
   const list = (items: Category[]) => (
     <ul className="liste">
@@ -126,8 +125,7 @@ export function BudgetList({ onPick, onClose }: { onPick: (categoryId: string) =
 }
 
 export function BudgetEditor({ category, onClose, onSaved }: { category: Category; onClose: () => void; onSaved: () => void }) {
-  const { data, save, today } = useApp();
-  const thisMonth = monthOf(today);
+  const { data, save, today, thisMonth } = useApp();
   const before = addMonths(thisMonth, -1);
   const current = budgetFor(category, thisMonth);
   const [amount, setAmount] = useState(current === null ? '' : formatPlain(current));
@@ -202,11 +200,11 @@ export function BudgetEditor({ category, onClose, onSaved }: { category: Categor
 
 /** Knapper Hinweis beim Eintragen: was nach dieser Ausgabe vom Budget bleibt. */
 export function BudgetHint({ id, state, amount, month }: { id: string; state: BudgetState; amount: Cent; month: MonthStr }) {
-  const { today } = useApp();
+  const { thisMonth } = useApp();
   const rest = state.rest - amount;
   const after = amount > 0 ? 'danach ' : '';
-  const planned = month > monthOf(today);
-  const name = month === monthOf(today) ? 'Budget' : `Budget ${MONTHS[monthNumber(month) - 1]}`;
+  const planned = month > thisMonth;
+  const name = month === thisMonth ? 'Budget' : `Budget ${MONTHS[monthNumber(month) - 1]}`;
   return (
     <p id={id} className="budget-hinweis">
       {!planned && rest < 0 ? (

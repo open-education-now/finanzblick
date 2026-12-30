@@ -37,6 +37,20 @@ export function dateInMonth(m: MonthStr, day: number): DateStr {
 export const firstDay = (m: MonthStr): DateStr => `${m}-01`;
 export const lastDay = (m: MonthStr): DateStr => dateInMonth(m, 31);
 
+/**
+ * Zeitraum, der an einem anderen Tag als dem 1. beginnt. Beginnt er in der zweiten Monatshälfte,
+ * trägt er den Namen des Folgemonats: Der 26. März bis 25. April heißt „April“.
+ * Höchstens der 28. ist erlaubt. So liegt jeder Fälligkeitstag in jedem Zeitraum genau einmal.
+ */
+export const MAX_MONTH_START = 28;
+const named = (start: number): number => (start > 15 ? 1 : 0);
+
+/** Zeitraum, zu dem ein Tag gehört. */
+export const periodOf = (d: DateStr, start: number): MonthStr =>
+  addMonths(monthOf(d), named(start) - (dayOf(d) < start ? 1 : 0));
+export const periodStart = (m: MonthStr, start: number): DateStr => dateInMonth(addMonths(m, -named(start)), start);
+export const periodEnd = (m: MonthStr, start: number): DateStr => addDays(periodStart(addMonths(m, 1), start), -1);
+
 /** Fortlaufende Monatsnummer zum Rechnen. */
 export const monthIndex = (m: MonthStr): number => yearOf(m) * 12 + monthNumber(m) - 1;
 
@@ -80,6 +94,9 @@ export const formatDay = (d: DateStr): string => `${dayOf(d)}. ${MONTHS[monthNum
 export const formatDate = (d: DateStr): string => `${formatDay(d)} ${yearOf(d)}`;
 /** `05.03.2027` */
 export const formatNumeric = (d: DateStr): string => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
+
+/** `26. März – 25. April` */
+export const formatRange = (from: DateStr, to: DateStr): string => `${formatDay(from)} – ${formatDay(to)}`;
 
 export function weekday(d: DateStr): string {
   return WEEKDAYS[new Date(yearOf(d), monthNumber(d) - 1, dayOf(d), 12).getDay()] ?? '';
