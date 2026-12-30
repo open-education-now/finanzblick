@@ -29,7 +29,7 @@
 
 - **Backup-Passwort merken** ist möglich, verschlüsselt auf dem Gerät. Es steht nie im Backup.
 - **Jedes neue Backup wird probeweise gelesen,** bevor die App es anbietet.
-- **Zusammenführen:** Die neuere Fassung gewinnt. Gleichnamige Kategorien werden vereint, außer das Backup führt sie selbst als zwei. Hat eine Seite umbenannt und den alten Namen neu vergeben, gelten ihre Namen. Identische Fixkosten werden übersprungen, ähnliche gemeldet, Gehaltsverläufe zusammengelegt. Einträge, die du nach dem Backup gelöscht hast, können dabei zurückkommen.
+- **Zusammenführen:** Die neuere Fassung gewinnt. Gleichnamige Kategorien werden vereint, außer das Backup führt sie selbst als zwei. Hat eine Seite eine Startkategorie umbenannt und den Startnamen neu vergeben, gilt die Umbenennung auch gegen eine neuere Fassung mit Startnamen. Identische Fixkosten werden übersprungen, ähnliche gemeldet, Gehaltsverläufe zusammengelegt. Einträge, die du nach dem Backup gelöscht hast, können dabei zurückkommen.
 - **Beschädigte Datensätze** werden gemeldet und nie gelöscht.
 - **CSV:** Ausgaben sind negativ. Texte, die Excel als Formel ausführen könnte, werden entschärft.
 
