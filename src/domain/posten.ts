@@ -1,8 +1,8 @@
 import {
-  addMonths, monthNumber, monthOf, monthsBetween, monthsOfYear, periodEnd, periodOf, periodStart, yearOf,
+  addMonths, monthNumber, monthsOfYear, periodEnd, periodOf, periodStart, yearOf,
 } from './dates.ts';
 import { permilles, sum } from './money.ts';
-import { occurrence } from './rules.ts';
+import { firstMonth, monthsAround, occurrence, periodOfDue } from './rules.ts';
 import type { AppData, Cent, Category, DateStr, Kind, MonthStr } from './types.ts';
 
 /** `offen`: im laufenden Monat noch nicht fällig. `geplant`: künftiger Monat. */
@@ -21,6 +21,8 @@ export interface Posten {
   createdAt: number;
   entryId?: string;
   ruleId?: string;
+  /** Monat der Regel, zu dem die Zahlung gehört. */
+  ruleMonth?: MonthStr;
   /** Fixkosten, die nicht zum Monatsbudget zählen. */
   offBudget?: boolean;
 }
@@ -43,15 +45,14 @@ export function postenBetween(data: AppData, from: DateStr, to: DateStr, today: 
     });
   }
 
-  const months = from <= to ? monthsBetween(monthOf(from), monthOf(to)) : [];
   for (const rule of data.rules) {
-    for (const m of months) {
+    for (const m of monthsAround(rule, from, to)) {
       const occ = occurrence(rule, m);
       if (!occ || occ.date < from || occ.date > to) continue;
       result.push({
         key: `${rule.id}:${m}`, kind: rule.kind === 'gehalt' ? 'einnahme' : 'ausgabe', fix: true,
         amount: occ.amount, date: occ.date, categoryId: occ.categoryId, title: rule.name,
-        createdAt: rule.createdAt, ruleId: rule.id, offBudget: !occ.inBudget,
+        createdAt: rule.createdAt, ruleId: rule.id, ruleMonth: m, offBudget: !occ.inBudget,
         status: periodOf(occ.date, start) > thisMonth ? 'geplant' : occ.date > today ? 'offen' : 'gebucht',
       });
     }
@@ -167,10 +168,9 @@ export function splitPlanned(posten: Posten[]): { actual: Posten[]; planned: Pos
 /** Frühester Monat mit Daten, für „keine Daten im Vormonat“. */
 export function firstDataMonth(data: AppData): MonthStr | null {
   const start = monthStartOf(data);
-  const months = [...data.entries.map((e) => e.date), ...data.rules.map((r) => r.start)].map((d) => periodOf(d, start));
+  const months = [...data.entries.map((e) => periodOf(e.date, start)), ...data.rules.map((r) => periodOfDue(r, firstMonth(r), start))];
   return months.length ? months.reduce((a, b) => (a < b ? a : b)) : null;
 }
-
 
 /** Vormonat, sofern dort schon Daten liegen können. */
 export function previousMonth(data: AppData, m: MonthStr, today: DateStr, filter: Filter): Posten[] | null {

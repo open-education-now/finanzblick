@@ -1,5 +1,6 @@
 import { CATALOG, SALARY_ID } from './defaults.ts';
 import { mergeBudgets } from './budget.ts';
+import { followsStart, movePayday } from './rules.ts';
 import type { Category, Rec, Rule } from './types.ts';
 
 export interface MergeResult {
@@ -75,6 +76,12 @@ export function mergeRecords(local: Rec[], incoming: Rec[]): MergeResult {
     incoming: incoming.filter(isCategory).filter((c) => !byId.has(c.id) && !redirect.has(c.id)),
   };
 
+  // Der Monatsbeginn bleibt der eigene. Ein Gehalt, das im Backup am dortigen Beginn kommt, wechselt deshalb auf den eigenen.
+  const startOf = (list: Rec[]) => list.find((r) => r.type === 'settings')?.monthStart ?? 1;
+  const start = startOf(local);
+  const theirs = startOf(incoming);
+  const fitted = (r: Rule): Rule => (theirs !== start && followsStart(r, theirs) ? movePayday(r, theirs, start) : r);
+
   const result: MergeResult = { put: [], added: 0, updated: 0, similar: [] };
   const mergeCategory = (mine: Category, raw: Category): Category => {
     const [older, newer, others] = raw.updatedAt > mine.updatedAt ? [mine, raw, only.local] : [raw, mine, only.incoming];
@@ -98,6 +105,7 @@ export function mergeRecords(local: Rec[], incoming: Rec[]): MergeResult {
 
     const mine = byId.get(mapped(r.id));
     if (!mine) {
+      if (r.id === SALARY_ID && r.type === 'rule') r = fitted(r);
       if (isFix(r)) {
         const rule = r;
         const same = freeRules.findIndex((l) => content(l) === content(rule));
@@ -112,7 +120,7 @@ export function mergeRecords(local: Rec[], incoming: Rec[]): MergeResult {
       continue;
     }
     if (r.type === 'category' && mine.type === 'category') r = mergeCategory(mine, r);
-    else if (r.id === SALARY_ID && r.type === 'rule' && mine.type === 'rule') r = mergeSalary(mine, r);
+    else if (r.id === SALARY_ID && r.type === 'rule' && mine.type === 'rule') r = mergeSalary(mine, followsStart(mine, start) ? fitted(r) : r);
     else if (r.updatedAt <= mine.updatedAt) continue;
     if (stable(r) !== stable(mine)) {
       result.put.push(r);

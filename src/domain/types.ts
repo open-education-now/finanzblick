@@ -65,6 +65,8 @@ export interface RuleTerms {
 
 export interface RuleVersion extends RuleTerms {
   from: MonthStr;
+  /** Die Zahlung liegt so viele Kalendermonate nach dem Monat, für den sie zählt (negativ: davor). */
+  shift?: number;
 }
 
 /** Abweichung eines einzelnen Monats. */

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { formatDate, formatMonth, MAX_MONTH_START, periodEnd, periodOf, periodStart } from '../domain/dates.ts';
-import { hasDefaultPayday, movePayday, versionFor } from '../domain/rules.ts';
+import { dueMonth, followsStart, movePayday, versionFor } from '../domain/rules.ts';
 import type { Rec } from '../domain/types.ts';
 import { useApp } from '../state/app.ts';
 import { Field, Head, Section } from '../ui/parts.tsx';
@@ -11,14 +11,14 @@ export function MonthStartPage() {
   const [move, setMove] = useState(true);
   const [error, setError] = useState(false);
   const salary = data.rules.find((r) => r.kind === 'gehalt');
-  const payday = salary ? versionFor(salary, thisMonth).dueDay : null;
-  const canMove = Boolean(salary && hasDefaultPayday(salary)) && day !== 1;
+  const payday = salary ? versionFor(salary, dueMonth(salary, thisMonth, monthStart)).dueDay : null;
+  const canMove = Boolean(salary && followsStart(salary, monthStart)) && day !== monthStart;
   const fitting = payday === null ? null : Math.min(payday, MAX_MONTH_START);
   const period = periodOf(today, day);
 
   const submit = async () => {
     const put: Rec[] = [{ ...data.settings, monthStart: day }];
-    if (salary && canMove && move) put.push(movePayday(salary, day));
+    if (salary && canMove && move) put.push(movePayday(salary, monthStart, day));
     setError(!(await save({ put }, day === 1 ? 'Monat beginnt am 1.' : `Monat beginnt am ${day}.`)));
   };
 
@@ -43,10 +43,10 @@ export function MonthStartPage() {
               <label className="haken">
                 <input type="checkbox" checked={move} onChange={(e) => setMove(e.target.checked)} /> Zahltag auch auf den {day}. stellen
               </label>
-              <p className="feld-hinweis">Dein Gehalt ist bisher zum 1. eingetragen. Der Betrag jedes Monats bleibt gleich.</p>
+              <p className="feld-hinweis">Dein Gehalt ist bisher zum {monthStart}. eingetragen. Der Betrag jedes Monats bleibt gleich.</p>
             </>
           )}
-          {!canMove && fitting !== null && day !== 1 && day !== fitting && (
+          {!canMove && fitting !== null && day !== 1 && day !== monthStart && day !== fitting && (
             <p className="feld-hinweis">Dein Gehalt kommt am {payday}. Am besten passt dann der {fitting}. als Beginn.</p>
           )}
           {error && <p className="fehler" role="alert">Speichern hat nicht geklappt. Bitte versuche es erneut.</p>}

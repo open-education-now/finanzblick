@@ -1,10 +1,13 @@
-import { isDate, isMonth, monthOf, MAX_MONTH_START } from './dates.ts';
+import { addMonths, isDate, isMonth, monthOf, MAX_MONTH_START } from './dates.ts';
 import type { Rec } from './types.ts';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isStr = (v: unknown, max = 500): v is string => typeof v === 'string' && v.length <= max;
 const isAmount = (v: unknown) => Number.isSafeInteger(v) && (v as number) >= 0 && (v as number) < 1e12;
+/** Größere Verschiebungen kann die App nicht erzeugen. */
+const MAX_SHIFT = 12;
+
 const isTime = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 const isCount = (v: unknown) => Number.isSafeInteger(v) && (v as number) >= 0;
 const isId = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/.test(v);
@@ -15,6 +18,7 @@ function isVersion(v: unknown): boolean {
   return (
     isObj(v) && isMonth(v.from) && isMonth(v.anchor) && isAmount(v.amount) && isRef(v.categoryId) &&
     oneOf(v.interval, 1, 3, 6, 12) && isCount(v.dueDay) && (v.dueDay as number) >= 1 && (v.dueDay as number) <= 31 &&
+    (v.shift === undefined || (Number.isSafeInteger(v.shift) && Math.abs(v.shift as number) <= MAX_SHIFT)) &&
     (v.inBudget === undefined || typeof v.inBudget === 'boolean')
   );
 }
@@ -59,7 +63,8 @@ export function isRecord(r: unknown): r is Rec {
         oneOf(r.kind, 'fix', 'gehalt') && isStr(r.name, 120) && isDate(r.start) &&
         (r.end === null || isDate(r.end)) &&
         froms.every((f, i) => i === 0 || f > (froms[i - 1] ?? '')) &&
-        (froms[0] ?? '') <= monthOf(r.start) &&
+        // Eine Zahlung kann im Kalendermonat vor ihrem Monat liegen, dann beginnt auch die Regel entsprechend früher.
+        addMonths(froms[0] ?? '', Math.min(0, r.versions[0].shift ?? 0)) <= monthOf(r.start) &&
         isObj(r.overrides) && Object.entries(r.overrides).every(isOverride)
       );
     }

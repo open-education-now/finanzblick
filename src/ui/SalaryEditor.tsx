@@ -1,28 +1,29 @@
 import { useState } from 'react';
 import { SALARY_ID } from '../domain/defaults.ts';
-import { firstDay, formatDay, formatMonth, monthOf, periodStart } from '../domain/dates.ts';
+import { firstDay, formatDay, formatMonth, monthIndex, monthOf } from '../domain/dates.ts';
 import { formatPlain, parseAmount } from '../domain/money.ts';
-import { changeOnly, clearOverride, dueMonth, occurrence, setSalaryInPeriod, versionFor } from '../domain/rules.ts';
+import { changeOnly, clearOverride, dayInPeriod, dueMonth, occurrenceIn, setSalaryFrom, versionFor } from '../domain/rules.ts';
 import type { MonthStr, Rule } from '../domain/types.ts';
 import { useApp } from '../state/app.ts';
 import { Field } from './parts.tsx';
 import { Sheet } from './Sheet.tsx';
 
-export function newSalary(month: MonthStr, amount: number, dueDay: number, start = firstDay(month)): Rule {
-  const from = monthOf(start);
+export function newSalary(month: MonthStr, amount: number, dueDay: number, monthStart = 1): Rule {
+  const first = monthOf(dayInPeriod(month, dueDay, monthStart));
+  const shift = monthIndex(first) - monthIndex(month) || undefined;
   return {
-    type: 'rule', kind: 'gehalt', id: SALARY_ID, name: 'Gehalt', start, end: null, overrides: {},
+    type: 'rule', kind: 'gehalt', id: SALARY_ID, name: 'Gehalt', start: firstDay(first), end: null, overrides: {},
     createdAt: Date.now(), updatedAt: Date.now(),
-    versions: [{ from, amount, interval: 1, dueDay, anchor: from, categoryId: null }],
+    versions: [{ from: month, amount, interval: 1, dueDay, shift, anchor: month, categoryId: null }],
   };
 }
 
 export function SalaryEditor({ month, onClose }: { month: MonthStr; onClose: () => void }) {
   const { data, save, monthStart, thisMonth } = useApp();
   const rule = data.rules.find((r) => r.kind === 'gehalt');
-  // `month` ist der angezeigte Monat, `cal` der Kalendermonat der Zahlung.
+  // `month` ist der angezeigte Zeitraum, `cal` der Monat, unter dem die Regel ihn führt.
   const cal = rule ? dueMonth(rule, month, monthStart) : month;
-  const occ = rule ? occurrence(rule, cal) : null;
+  const occ = rule ? occurrenceIn(rule, month, monthStart) : null;
   const [amount, setAmount] = useState(occ ? formatPlain(occ.amount) : '');
   const [scope, setScope] = useState<'ab' | 'nur'>(occ?.overridden ? 'nur' : 'ab');
   const [dueDay, setDueDay] = useState(rule ? versionFor(rule, cal).dueDay : monthStart);
@@ -35,14 +36,10 @@ export function SalaryEditor({ month, onClose }: { month: MonthStr; onClose: () 
   const submit = () => {
     const cents = parseAmount(amount);
     if (cents === null) return setError('Bitte gib einen Betrag ein, zum Beispiel 2.500,00.');
-    if (!rule) return void store(newSalary(month, cents, dueDay, periodStart(month, monthStart)), 'Gehalt gespeichert');
+    if (!rule) return void store(newSalary(month, cents, dueDay, monthStart), 'Gehalt gespeichert');
     if (scope === 'nur') return void store(changeOnly(rule, cal, cents), `Gehalt im ${formatMonth(month)} geändert`);
-    void store(setSalaryInPeriod(rule, month, monthStart, cents, dueDay), `Gehalt ab ${formatMonth(month)} geändert`);
+    void store(setSalaryFrom(rule, month, cents, dueDay, monthStart), `Gehalt ab ${formatMonth(month)} geändert`);
   };
-
-  // Rückt der Zahltag ans Ende, liegt die nächste Zahlung womöglich erst im folgenden Zeitraum.
-  const changed = rule && dueDay !== versionFor(rule, cal).dueDay ? setSalaryInPeriod(rule, month, monthStart, 1, dueDay) : null;
-  const gap = changed && !occurrence(changed, dueMonth(changed, month, monthStart));
 
   return (
     <Sheet
@@ -82,13 +79,10 @@ export function SalaryEditor({ month, onClose }: { month: MonthStr; onClose: () 
             )}
           </Field>
         )}
-        {scope === 'ab' && gap && (
-          <p className="feld-hinweis">Die erste Zahlung am {dueDay}. liegt erst im nächsten Monat. Im {formatMonth(month)} steht dann kein Gehalt.</p>
-        )}
         {scope === 'ab' && monthStart === 1 && dueDay > 15 && (
           <p className="feld-hinweis">Lebst du von diesem Gehalt erst im Monat danach? Unter Einstellungen, „Monatsbeginn“ kann dein Monat am Zahltag beginnen.</p>
         )}
-        {monthStart !== 1 && occ && <p className="feld-hinweis">Zahlung am {formatDay(occ.date)}, zählt für {formatMonth(month)}.</p>}
+        {monthStart !== 1 && <p className="feld-hinweis">Zahlung am {formatDay(scope === 'nur' && occ ? occ.date : dayInPeriod(month, dueDay, monthStart))}, zählt für {formatMonth(month)}.</p>}
       </form>
       {rule && occ?.overridden && (
         <button type="button" className="knopf leise breit" onClick={() => void store(clearOverride(rule, cal), 'Abweichung entfernt')}>

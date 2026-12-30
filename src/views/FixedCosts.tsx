@@ -1,7 +1,7 @@
 import { formatDay, formatMonth, yearOf, formatDate } from '../domain/dates.ts';
 import { formatEuro } from '../domain/money.ts';
 import { figures, postenOfMonth } from '../domain/posten.ts';
-import { averagePerMonth, dueDate, dueMonth, hasEnded, INTERVAL_LABEL, nextDue, occurrence, versionFor } from '../domain/rules.ts';
+import { averagePerMonth, dueDate, dueMonth, periodOfDue, hasEnded, INTERVAL_LABEL, nextDue, occurrenceIn, versionFor } from '../domain/rules.ts';
 import type { Rule } from '../domain/types.ts';
 import { useApp } from '../state/app.ts';
 import { CategoryIcon } from '../ui/icons.tsx';
@@ -11,15 +11,16 @@ export function FixedCosts() {
   const { data, today, monthStart, thisMonth, month, edit } = useApp();
   const cal = (r: Rule) => dueMonth(r, month, monthStart);
   const rules = data.rules.filter((r) => r.kind === 'fix');
-  const due = rules.filter((r) => !hasEnded(r, cal(r)) && dueDate(r, cal(r)));
-  const other = rules.filter((r) => !hasEnded(r, cal(r)) && !dueDate(r, cal(r)));
-  const ended = rules.filter((r) => hasEnded(r, cal(r)));
+  const isDue = (r: Rule) => dueDate(r, cal(r)) !== null && periodOfDue(r, cal(r), monthStart) === month;
+  const due = rules.filter((r) => !hasEnded(r, month, monthStart) && isDue(r));
+  const other = rules.filter((r) => !hasEnded(r, month, monthStart) && !isDue(r));
+  const ended = rules.filter((r) => hasEnded(r, month, monthStart));
   const year = yearOf(month);
 
   const row = (rule: Rule) => {
     const m = cal(rule);
     const v = versionFor(rule, m);
-    const occ = occurrence(rule, m);
+    const occ = occurrenceIn(rule, month, monthStart);
     const category = data.categories.find((c) => c.id === v.categoryId);
     const next = nextDue(rule, today);
     const skipped = rule.overrides[m]?.skipped;
@@ -50,7 +51,7 @@ export function FixedCosts() {
       <Head title="Fixkosten">
         <MonthPicker />
         <HeadValue label="Fixkosten im Monat" cents={figures(postenOfMonth(data, month, today)).fixed} planned={month > thisMonth}
-          sub={`Im Schnitt ${formatEuro(averagePerMonth(rules, year))} pro Monat (${year})`} />
+          sub={`Im Schnitt ${formatEuro(averagePerMonth(rules, year, monthStart))} pro Monat (${year})`} />
       </Head>
       <main className="inhalt">
         {rules.length === 0 && (

@@ -3,12 +3,12 @@ import type { Change } from '../data/store.ts';
 import { budgetFor, budgetState } from '../domain/budget.ts';
 import { CATEGORY_HINTS } from '../domain/defaults.ts';
 import {
-  firstDay, formatDate, formatMonth, isDate, monthIndex, monthOf, periodOf, periodStart,
+  addMonths, dateInMonth, firstDay, formatDate, formatMonth, isDate, monthIndex, monthOf, periodOf, periodStart,
 } from '../domain/dates.ts';
 import { formatEuro, formatPlain, parseAmount } from '../domain/money.ts';
 import { postenOfMonth } from '../domain/posten.ts';
 import {
-  anchorOptions, countsInBudget, changeFrom, changeOnly, clearOverride, dueDate, endBefore, INTERVAL_LABEL, INTERVALS, nextDue, occurrence, periodOfDue,
+  anchorOptions, countsInBudget, changeInPeriod, changeOnly, clearOverride, dayInPeriod, dueDate, endBefore, INTERVAL_LABEL, INTERVALS, nextDue, firstMonth, occurrence, periodOfDue,
   removeVersion, skipMonth, versionFor, withStart,
 } from '../domain/rules.ts';
 import type { AppData, Category, Entry, Interval, Kind, MonthStr, Rule, RuleTerms } from '../domain/types.ts';
@@ -88,13 +88,13 @@ function initialDraft(target: Target, month: MonthStr, monthStart: number, today
 
 /** Monat, auf den sich eine Änderung bezieht: der angezeigte, aber innerhalb der Laufzeit. */
 function scopeMonth(rule: Rule, month: MonthStr): MonthStr {
-  if (month < monthOf(rule.start)) return monthOf(rule.start);
-  if (rule.end !== null && month > monthOf(rule.end)) return monthOf(rule.end);
-  return month;
+  const last = rule.end === null ? month : addMonths(monthOf(rule.end), -(versionFor(rule, month).shift ?? 0));
+  if (month > last) return last;
+  return month < firstMonth(rule) ? firstMonth(rule) : month;
 }
 
 export function Editor({ target, onClose }: { target: Target; onClose: () => void }) {
-  const { data, today, monthStart, month: viewMonth, save } = useApp();
+  const { data, today, monthStart, thisMonth, month: viewMonth, save } = useApp();
   const rule = target.mode === 'rule' ? target.rule : null;
   const entry = target.mode === 'entry' ? target.entry : null;
   const month = target.mode === 'rule' ? scopeMonth(target.rule, target.month) : viewMonth;
@@ -142,7 +142,10 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
   const name = draft.note.trim() || category?.name || 'Fixkosten';
 
   // Bei seltenerem Rhythmus: Monate, in denen die Regel fällig sein kann.
-  const anchors = anchorOptions(rule ? month : isDate(draft.start) ? monthOf(draft.start) : month, draft.interval);
+  const firstDue = (start: string) => (dateInMonth(monthOf(start), draft.dueDay) < start ? addMonths(monthOf(start), 1) : monthOf(start));
+  const anchors = anchorOptions(rule ? month : isDate(draft.start) ? firstDue(draft.start) : month, draft.interval);
+  // Angezeigt wird der Kalendermonat, in dem die Zahlung mit dem gewählten Tag wirklich liegt.
+  const anchorShift = rule ? monthIndex(monthOf(dayInPeriod(periodOfDue(rule, month, monthStart), draft.dueDay, monthStart))) - monthIndex(month) : 0;
   const anchor = anchors.includes(draft.anchor) ? draft.anchor : (anchors[0] ?? month);
 
   /** Regel aus dem Formular, für neue Fixkosten und die Vorschau. */
@@ -228,7 +231,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
   if (rule && askScope) {
     const onlyAmount = Object.keys(askScope).length === 1 && askScope.amount !== undefined;
     const due = dueDate(rule, month) !== null;
-    const past = month < monthOf(today);
+    const past = periodOfDue(rule, month, monthStart) < thisMonth;
     return (
       <Sheet title="Ab wann gilt die Änderung?" onClose={() => setAskScope(null)}>
         <div className="stapel">
@@ -242,7 +245,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
             </span>
           </button>
           <button type="button" className="auswahl" disabled={busy}
-            onClick={() => void store({ put: [changeFrom(withFrame(rule), month, askScope)] }, `Ab ${nameOf(month)} geändert`)}>
+            onClick={() => void store({ put: [changeInPeriod(withFrame(rule), month, monthStart, askScope)] }, `Ab ${nameOf(month)} geändert`)}>
             <strong>Ab diesem Monat</strong>
             <span>
               Gilt ab {nameOf(month)}. Frühere Monate bleiben unverändert.
@@ -369,7 +372,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
                 {(id) => {
                   return (
                     <select id={id} value={anchor} onChange={(e) => update({ anchor: e.target.value })}>
-                      {anchors.map((m) => <option key={m} value={m}>{formatMonth(m)}</option>)}
+                      {anchors.map((m) => <option key={m} value={m}>{formatMonth(addMonths(m, anchorShift))}</option>)}
                     </select>
                   );
                 }}
@@ -395,7 +398,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
       </form>
 
       {rule && isFix && (
-        <RuleActions rule={rule} month={month} nameOf={nameOf} thisMonth={monthOf(today)} onStore={store} onConfirm={setConfirm} />
+        <RuleActions rule={rule} month={month} nameOf={nameOf} isPlanned={(m) => periodOfDue(rule, m, monthStart) > thisMonth} onStore={store} onConfirm={setConfirm} />
       )}
       {entry && (
         <button type="button" className="knopf leise gefahr-text breit" disabled={busy}
@@ -420,8 +423,8 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
   );
 }
 
-function RuleActions({ rule, month, nameOf, thisMonth, onStore, onConfirm }: {
-  rule: Rule; month: MonthStr; nameOf: (m: MonthStr) => string; thisMonth: MonthStr;
+function RuleActions({ rule, month, nameOf, isPlanned, onStore, onConfirm }: {
+  rule: Rule; month: MonthStr; nameOf: (m: MonthStr) => string; isPlanned: (m: MonthStr) => boolean;
   onStore: (c: Change, message: string) => Promise<void>;
   onConfirm: (what: 'beenden' | 'loeschen') => void;
 }) {
@@ -434,7 +437,7 @@ function RuleActions({ rule, month, nameOf, thisMonth, onStore, onConfirm }: {
           <li key={v.from}>
             <span>ab {nameOf(v.from)}</span>
             <Amount cents={v.amount} />
-            {v.from > thisMonth && rule.versions.length > 1 && v !== rule.versions[0] && (
+            {isPlanned(v.from) && rule.versions.length > 1 && v !== rule.versions[0] && (
               <button type="button" className="text-knopf" onClick={() => void onStore({ put: [removeVersion(rule, v.from)] }, 'Geplante Änderung entfernt')}>
                 Entfernen
               </button>

@@ -55,12 +55,11 @@ export function useToday(): DateStr {
 
 /** Ziel des Formulars zu einer Zeile. */
 export function targetFor(p: Posten, data: AppData): EditorTarget | null {
-  const month = monthOf(p.date);
   if (p.entryId) {
     const entry = data.entries.find((e) => e.id === p.entryId);
     return entry ? { mode: 'entry', entry } : null;
   }
   const rule = data.rules.find((r) => r.id === p.ruleId);
   if (!rule) return null;
-  return rule.kind === 'gehalt' ? { mode: 'gehalt', month: periodOf(p.date, monthStartOf(data)) } : { mode: 'rule', rule, month };
+  return rule.kind === 'gehalt' ? { mode: 'gehalt', month: periodOf(p.date, monthStartOf(data)) } : { mode: 'rule', rule, month: p.ruleMonth ?? monthOf(p.date) };
 }

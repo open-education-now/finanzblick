@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { formatDay, formatMonth, MONTHS, monthNumber, monthsOfYear, yearOf } from '../domain/dates.ts';
 import { figures, postenOfMonth } from '../domain/posten.ts';
 import { formatEuro } from '../domain/money.ts';
-import { dueMonth, occurrence } from '../domain/rules.ts';
+import { occurrenceIn } from '../domain/rules.ts';
 import { useApp } from '../state/app.ts';
 import { Empty, Head, HeadValue, MonthPicker, PostenList, Section } from '../ui/parts.tsx';
 
@@ -33,7 +33,7 @@ export function Income({ tab }: { tab: 'gehalt' | 'sonstiges' }) {
             <p className="block-text">Tippe einen Monat an, um ihn oder alle folgenden zu ändern.</p>
             <ul className="liste">
               {monthsOfYear(year).map((m) => {
-                const occ = occurrence(salary, dueMonth(salary, m, monthStart));
+                const occ = occurrenceIn(salary, m, monthStart);
                 const sub = [monthStart !== 1 && occ && `am ${formatDay(occ.date)}`, occ?.overridden && 'abweichend', m === thisMonth && 'aktueller Monat', m > thisMonth && 'geplant'].filter(Boolean).join(' · ');
                 return (
                   <li key={m}>

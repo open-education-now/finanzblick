@@ -85,6 +85,7 @@
 - **Einstellbar vom 1. bis 28., Standard ist der 1.** Spätere Tage gibt es nicht in jedem Monat. Bis zum 28. liegt jeder Fälligkeitstag in jedem Zeitraum genau einmal.
 - **Name nach dem größeren Teil.** Beginnt der Monat nach dem 15., heißt er wie der Folgemonat: Der 26. März bis 25. April ist „April“. Unter dem Namen steht der genaue Zeitraum.
 - **Gilt für alle Monate, auch vergangene.** Ein Wechsel mitten im Verlauf ergäbe einen zu kurzen oder zu langen Monat. Buchungen ändern sich nicht, die Einteilung lässt sich jederzeit zurückstellen.
-- **Der Zahltag kann mitwandern.** Steht er noch auf dem voreingestellten 1., bietet die App an, ihn umzustellen. Jeder Monat behält sein Gehalt.
+- **Der Zahltag kann mitwandern.** Liegt er auf dem bisherigen Monatsbeginn, bietet die App an, ihn beim Umstellen mitzunehmen, auch zurück. Jeder Monat behält sein Gehalt.
+- **Jede Zahlung gehört fest zu einem Monat.** Die Regel merkt sich, ob das Datum im Kalendermonat davor oder danach liegt (`shift`). So fällt beim Ändern des Fälligkeitstags keine Zahlung aus und keine zählt doppelt.
 - **Wochenenden spielen keine Rolle.** Das Gehalt zählt immer zum eingetragenen Zahltag, auch wenn es früher ankommt.
-- **Beim Zusammenführen bleibt der eigene Monatsbeginn,** wie alle Einstellungen. „Ersetzen“ übernimmt den aus dem Backup.
+- **Beim Zusammenführen bleibt der eigene Monatsbeginn,** wie alle Einstellungen. Ein Gehalt, das im Backup am dortigen Monatsbeginn kommt, wechselt auf den eigenen. „Ersetzen“ übernimmt den Beginn aus dem Backup.

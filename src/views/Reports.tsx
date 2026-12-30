@@ -102,7 +102,7 @@ export function Reports({ route }: { route: string[] }) {
         <div className="zeitwahl">
           <a className="icon-knopf" href={`#/${shift(period, -1, monthStart)}`} aria-label="Zurück"><ChevronLeft size={22} /></a>
           <strong className="zeitwahl-label" aria-live="polite">{periodLabel(period, monthStart)}
-            {monthStart !== 1 && (type === 'monat' || type === 'jahr') && <small>{formatRange(from, to)}</small>}
+            {monthStart !== 1 && (type === 'monat' || type === 'jahr') && <small>{type === 'jahr' ? `${formatDate(from)} – ${formatDate(to)}` : formatRange(from, to)}</small>}
           </strong>
           <a className="icon-knopf" href={`#/${shift(period, 1, monthStart)}`} aria-label="Vor"><ChevronRight size={22} /></a>
         </div>
