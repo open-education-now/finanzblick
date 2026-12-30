@@ -117,7 +117,7 @@ test('sperrt nach Fehlversuchen und setzt die PIN mit dem Code zurück', async (
 test('sperrt nach zwei Minuten im Hintergrund, Eingabe geht weiter', async ({ page }) => {
   await setup(page);
   await page.getByRole('button', { name: 'Neuer Eintrag' }).click();
-  await page.getByLabel('Betrag in Euro').fill('8,80');
+  await page.getByLabel('Betrag in Euro').fill('8,8');
   await setHidden(page, true);
   await page.clock.setFixedTime(new Date('2027-03-21T10:01:30+01:00'));
   await setHidden(page, false);
@@ -127,6 +127,8 @@ test('sperrt nach zwei Minuten im Hintergrund, Eingabe geht weiter', async ({ pa
   await setHidden(page, false);
   await expect(page.getByRole('button', { name: 'Entsperren' })).toBeVisible();
   await unlock(page);
+  await expect(page.getByLabel('Betrag in Euro')).toHaveValue('8,8');
+  await page.getByRole('button', { name: '0', exact: true }).click();
   await expect(page.getByLabel('Betrag in Euro')).toHaveValue('8,80');
 });
 

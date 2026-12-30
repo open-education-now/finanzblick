@@ -43,6 +43,17 @@ describe('umbenannt und alten Namen neu vergeben', () => {
     expect(get(out, sport)).toMatchObject({ name: 'Sport', archived: true });
     expect(get(out, neueFreizeit).archived).toBe(false);
   });
+  it('der neue Name gehört auf dem anderen Gerät schon einer anderen Kategorie: die Umbenennung bleibt', () => {
+    const own = [{ ...base('Freizeit'), createdAt: 9, updatedAt: 9 }, { ...base('Freizeit'), id: uuid(), name: 'Sport', createdAt: 9, updatedAt: 9 }];
+    for (const incoming of [a, [sport]]) {
+      for (const out of [merge(own, incoming), merge(incoming, own)]) {
+        expect(get(out, sport)).toMatchObject({ name: 'Sport', icon: 'sport', budgets: sport.budgets });
+        expect(names(out).filter((n) => n === 'Sport')).toHaveLength(2);
+      }
+      // Gleichnamige werden bei jedem Mal gemeldet, nicht nur beim ersten.
+      expect(mergeRecords(merge(own, incoming), incoming).similar).toEqual(['Sport']);
+    }
+  });
   it('unabhängig angelegte gleichnamige werden weiter vereint, jede nur einmal', () => {
     const mine: Category = { ...base('Auto'), id: uuid(), name: 'Garten' };
     const x: Category = { ...mine, id: uuid(), name: ' garten' };

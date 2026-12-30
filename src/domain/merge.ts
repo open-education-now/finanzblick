@@ -1,4 +1,4 @@
-import { SALARY_ID } from './defaults.ts';
+import { CATALOG, SALARY_ID } from './defaults.ts';
 import { mergeBudgets } from './budget.ts';
 import type { Category, Rec, Rule } from './types.ts';
 
@@ -12,6 +12,9 @@ export interface MergeResult {
 }
 
 const norm = (s: string) => s.trim().toLocaleLowerCase('de');
+
+/** Startnamen: Daran ist zu erkennen, welche Seite eine Startkategorie umbenannt hat. */
+const START_NAMES = new Map(CATALOG.flatMap(([, list]) => list.map((t) => [t.id, norm(t.name)] as const)));
 
 /** Schlüsselreihenfolge spielt beim Vergleich keine Rolle. */
 function stable(v: unknown): string {
@@ -76,9 +79,10 @@ export function mergeRecords(local: Rec[], incoming: Rec[]): MergeResult {
   const mergeCategory = (mine: Category, raw: Category): Category => {
     const [older, newer, others] = raw.updatedAt > mine.updatedAt ? [mine, raw, only.local] : [raw, mine, only.incoming];
     if (redirect.has(raw.id)) return mergeBudgets(mine, older, newer);
-    // Die andere Seite hat umbenannt und den alten Namen neu vergeben: Ihre Namen unterscheiden beide.
-    const renamed = norm(older.name) !== norm(newer.name) && others.some((c) => norm(c.name) === norm(newer.name));
-    if (renamed) result.similar.push(newer.name);
+    // Die neuere Fassung trägt noch den Startnamen, die andere Seite hat umbenannt und ihn neu vergeben.
+    // Dann gilt die Umbenennung. In jedem anderen Fall gewinnt der neuere Name.
+    const start = START_NAMES.get(raw.id);
+    const renamed = norm(newer.name) === start && norm(older.name) !== start && others.some((c) => norm(c.name) === start);
     return mergeBudgets(renamed ? { ...newer, name: older.name, icon: older.icon, color: older.color } : newer, older, newer);
   };
 
@@ -118,7 +122,7 @@ export function mergeRecords(local: Rec[], incoming: Rec[]): MergeResult {
 
   // Bleiben zwei verschiedene Kategorien mit gleichem Namen übrig, wird das gemeldet statt geraten.
   const all = [...new Map([...local, ...result.put].map((r) => [r.id, r])).values()].filter(isCategory);
-  for (const c of result.put.filter(isCategory)) {
+  for (const c of all.filter((o) => incomingIds.has(o.id))) {
     if (all.some((o) => o.id !== c.id && norm(o.name) === norm(c.name))) result.similar.push(c.name);
   }
   return { ...result, similar: [...new Set(result.similar)] };

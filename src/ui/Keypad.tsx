@@ -9,7 +9,11 @@ export function useReplace(initial: boolean) {
     e.currentTarget.select();
     setReplace(true);
   };
-  return { replace, typed: () => setReplace(false), field: { onFocus: mark, onClick: isTouch ? mark : undefined } };
+  // Fokus allein markiert nichts neu: Nach Sperre oder App-Wechsel geht die angefangene Eingabe weiter.
+  const onFocus = (e: SyntheticEvent<HTMLInputElement>) => {
+    if (replace) e.currentTarget.select();
+  };
+  return { replace, typed: () => setReplace(false), field: { onFocus, onClick: isTouch ? mark : undefined } };
 }
 
 /** Eigene Zahlentastatur: immer mit Komma, große Tasten im Daumenbereich. */
