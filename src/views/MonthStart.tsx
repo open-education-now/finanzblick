@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { formatDate, formatMonth, MAX_MONTH_START, periodEnd, periodOf, periodStart } from '../domain/dates.ts';
-import { dueMonth, followsStart, movePayday, versionFor } from '../domain/rules.ts';
+import { changeStart, dueMonth, followsStart, movePayday, versionFor } from '../domain/rules.ts';
 import type { Rec } from '../domain/types.ts';
 import { useApp } from '../state/app.ts';
 import { Field, Head, Section } from '../ui/parts.tsx';
@@ -18,7 +18,10 @@ export function MonthStartPage() {
 
   const submit = async () => {
     const put: Rec[] = [{ ...data.settings, monthStart: day }];
-    if (salary && canMove && move) put.push(movePayday(salary, monthStart, day));
+    for (const rule of data.rules) {
+      const next = rule === salary && canMove && move ? movePayday(rule, monthStart, day) : changeStart(rule, monthStart, day);
+      if (next !== rule) put.push(next);
+    }
     setError(!(await save({ put }, day === 1 ? 'Monat beginnt am 1.' : `Monat beginnt am ${day}.`)));
   };
 
@@ -54,6 +57,7 @@ export function MonthStartPage() {
         </Section>
         <Section title="Gut zu wissen">
           <p className="block-text">Die Einteilung gilt für alle Monate, auch für vergangene. Deine Buchungen bleiben, wie sie sind, und du kannst den Beginn jederzeit wieder ändern. Budgets und Berichte richten sich danach.</p>
+          <p className="block-text">Hast du einen Zahltag oder Fälligkeitstag einmal geändert, behält trotzdem jeder Monat genau seine Zahlung. Ihr Datum kann dafür um einen Monat rücken.</p>
           <p className="block-text">Kommt das Gehalt wegen eines Wochenendes früher, musst du nichts tun. Die App rechnet es immer zum eingetragenen Zahltag.</p>
           <p className="block-text">Spätestens am {MAX_MONTH_START}. kann ein Monat beginnen, weil es spätere Tage nicht in jedem Monat gibt.</p>
         </Section>

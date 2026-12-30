@@ -71,8 +71,8 @@ export function BudgetBlock({ states, month, onOpen, onEdit }: {
 export function BudgetBox({ category, state, month, onEdit }: {
   category: Category; state: BudgetState | undefined; month: MonthStr; onEdit: () => void;
 }) {
-  const { thisMonth } = useApp();
-  const current = budgetFor(category, thisMonth);
+  const { monthStart, thisMonth } = useApp();
+  const current = budgetFor(category, thisMonth, monthStart);
   // Geändert wird immer ab dem laufenden Monat. In anderen Monaten steht das dabei.
   const since = month === thisMonth ? '' : `ab ${formatMonth(thisMonth)} `;
   const label = `Budget ${since}${current === null ? 'festlegen' : 'ändern'}`;
@@ -89,12 +89,12 @@ export function BudgetBox({ category, state, month, onEdit }: {
 
 /** Auswahl der Kategorie. Gezeigt wird immer das Budget des laufenden Monats, denn nur das lässt sich ändern. */
 export function BudgetList({ onPick, onClose }: { onPick: (categoryId: string) => void; onClose: () => void }) {
-  const { data, thisMonth } = useApp();
-  const active = data.categories.filter((c) => !c.archived || budgetFor(c, thisMonth) !== null);
+  const { data, monthStart, thisMonth } = useApp();
+  const active = data.categories.filter((c) => !c.archived || budgetFor(c, thisMonth, monthStart) !== null);
   const list = (items: Category[]) => (
     <ul className="liste">
       {items.map((c) => {
-        const budget = budgetFor(c, thisMonth);
+        const budget = budgetFor(c, thisMonth, monthStart);
         return (
           <li key={c.id}>
             <button type="button" className="zeile" onClick={() => onPick(c.id)}>
@@ -125,9 +125,9 @@ export function BudgetList({ onPick, onClose }: { onPick: (categoryId: string) =
 }
 
 export function BudgetEditor({ category, onClose, onSaved }: { category: Category; onClose: () => void; onSaved: () => void }) {
-  const { data, save, today, thisMonth } = useApp();
+  const { data, save, today, monthStart, thisMonth } = useApp();
   const before = addMonths(thisMonth, -1);
-  const current = budgetFor(category, thisMonth);
+  const current = budgetFor(category, thisMonth, monthStart);
   const [amount, setAmount] = useState(current === null ? '' : formatPlain(current));
   const { replace, typed, field } = useReplace(current !== null);
   const [error, setError] = useState<string | null>(null);
@@ -142,7 +142,7 @@ export function BudgetEditor({ category, onClose, onSaved }: { category: Categor
   const store = async (value: Cent | null, message: string) => {
     if (busy) return;
     setBusy(true);
-    if (await save({ put: [setBudget(category, thisMonth, value)] }, message)) {
+    if (await save({ put: [setBudget(category, today, value)] }, message)) {
       onSaved();
       return onClose();
     }
@@ -186,8 +186,8 @@ export function BudgetEditor({ category, onClose, onSaved }: { category: Categor
         </div>
         {error && <p id="budget-fehler" className="fehler mittig" role="alert">{error}</p>}
         <p id="budget-gilt" className="feld-hinweis mittig">Gilt ab {formatMonth(thisMonth)} jeden Monat. Frühere Monate bleiben unverändert.</p>
-        {category.budgets?.some((b) => b.from > thisMonth) && (
-          <p className="feld-hinweis mittig">Es gibt schon Budgets für spätere Monate, sie werden ersetzt. Stimmt das Datum deines Geräts?</p>
+        {category.budgets?.some((b) => b.from > today) && (
+          <p className="feld-hinweis mittig">Es gibt schon Budgets für spätere Tage, sie werden ersetzt. Stimmt das Datum deines Geräts?</p>
         )}
         <dl className="budget-vergleich">{spent(thisMonth)}{spent(before)}</dl>
       </form>

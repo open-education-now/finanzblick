@@ -282,7 +282,7 @@ function Categories() {
 }
 
 function CategoryEditor({ category, onClose }: { category: Category | null; onClose: () => void }) {
-  const { data, save, thisMonth } = useApp();
+  const { data, save, today } = useApp();
   const unusedColor = COLORS.find(([key]) => !data.categories.some((c) => c.color === key && !c.archived))?.[0] ?? 'grau';
   const [name, setName] = useState(category?.name ?? '');
   const [color, setColor] = useState(category?.color ?? unusedColor);
@@ -352,7 +352,7 @@ function CategoryEditor({ category, onClose }: { category: Category | null; onCl
         <button type="button" className="knopf leise breit" onClick={() => void finish({ put: [{ ...category, archived: false }] }, 'Kategorie wieder aktiv')}>Wieder verwenden</button>
       ) : used ? (
         <>
-          <button type="button" className="knopf leise breit" onClick={() => void finish({ put: [{ ...setBudget(category, thisMonth, null), archived: true }] }, 'Kategorie archiviert')}>Archivieren</button>
+          <button type="button" className="knopf leise breit" onClick={() => void finish({ put: [{ ...setBudget(category, today, null), archived: true }] }, 'Kategorie archiviert')}>Archivieren</button>
           <p className="feld-hinweis">Es gibt schon Buchungen dazu. Archivierte Kategorien bleiben in alten Auswertungen erhalten.</p>
         </>
       ) : (

@@ -1,6 +1,6 @@
 import { CATALOG, SALARY_ID } from './defaults.ts';
 import { mergeBudgets } from './budget.ts';
-import { followsStart, movePayday, salaryByPeriod } from './rules.ts';
+import { changeStart, followsStart, movePayday, salaryByPeriod } from './rules.ts';
 import { addMonths, firstDay } from './dates.ts';
 import type { Category, Rec, Rule } from './types.ts';
 
@@ -83,11 +83,15 @@ export function mergeRecords(local: Rec[], incoming: Rec[]): MergeResult {
     incoming: incoming.filter(isCategory).filter((c) => !byId.has(c.id) && !redirect.has(c.id)),
   };
 
-  // Der Monatsbeginn bleibt der eigene. Ein Gehalt, das im Backup am dortigen Beginn kommt, wechselt deshalb auf den eigenen.
+  // Der Monatsbeginn bleibt der eigene. Regeln aus dem Backup werden daran angepasst,
+  // und ein Gehalt, das dort am Monatsbeginn kommt, wechselt auf den eigenen.
   const startOf = (list: Rec[]) => list.find((r) => r.type === 'settings')?.monthStart ?? 1;
   const start = startOf(local);
   const theirs = startOf(incoming);
-  const fitted = (r: Rule): Rule => (theirs !== start && followsStart(r, theirs) ? movePayday(r, theirs, start) : r);
+  const fitted = (r: Rule): Rule => {
+    if (theirs === start) return r;
+    return r.kind === 'gehalt' && followsStart(r, theirs) ? movePayday(r, theirs, start) : changeStart(r, theirs, start);
+  };
 
   const result: MergeResult = { put: [], added: 0, updated: 0, similar: [] };
   const mergeCategory = (mine: Category, raw: Category): Category => {
@@ -107,12 +111,11 @@ export function mergeRecords(local: Rec[], incoming: Rec[]): MergeResult {
     let r: Rec = raw;
     if (r.type === 'entry') r = { ...r, categoryId: mapped(r.categoryId) };
     if (r.type === 'rule') {
-      r = { ...r, versions: r.versions.map((v) => ({ ...v, categoryId: mapped(v.categoryId) })) };
+      r = fitted({ ...r, versions: r.versions.map((v) => ({ ...v, categoryId: mapped(v.categoryId) })) });
     }
 
     const mine = byId.get(mapped(r.id));
     if (!mine) {
-      if (r.id === SALARY_ID && r.type === 'rule') r = fitted(r);
       if (isFix(r)) {
         const rule = r;
         const same = freeRules.findIndex((l) => content(l) === content(rule));
@@ -127,7 +130,7 @@ export function mergeRecords(local: Rec[], incoming: Rec[]): MergeResult {
       continue;
     }
     if (r.type === 'category' && mine.type === 'category') r = mergeCategory(mine, r);
-    else if (r.id === SALARY_ID && r.type === 'rule' && mine.type === 'rule') r = mergeSalary(mine, fitted(r), start);
+    else if (r.id === SALARY_ID && r.type === 'rule' && mine.type === 'rule') r = mergeSalary(mine, r, start);
     else if (r.updatedAt <= mine.updatedAt) continue;
     if (stable(r) !== stable(mine)) {
       result.put.push(r);

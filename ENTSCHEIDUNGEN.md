@@ -77,7 +77,7 @@
 - **Budgets stehen über dem Kreisdiagramm,** weil sie zeigen, was noch geht. Ohne Budgets bleibt die Übersicht wie vorher, bis auf eine Zeile zum Festlegen.
 - **Archivieren beendet das Budget** ab dem laufenden Monat.
 - **Gespeichert wird das Budget an der Kategorie,** als Feld, das fehlen darf. Ältere App-Fassungen können neue Backups deshalb weiter lesen, zeigen aber keine Budgets.
-- **Zusammenführen** vereinigt die Verläufe. Haben beide Seiten ein Budget für denselben Monat, gilt das der zuletzt geänderten Kategorie.
+- **Zusammenführen** vereinigt die Verläufe. Im selben Monat gilt das später festgelegte Budget, am selben Tag das der zuletzt geänderten Kategorie.
 - **Spätere Budgets werden beim Speichern ersetzt.** Sie entstehen nur durch eine falsche Geräteuhr. Ob sie jetzt oder früher falsch ging, ist den Daten nicht anzusehen, deshalb fragt die App nach dem Datum.
 
 ## Monatsbeginn
@@ -90,5 +90,8 @@
 - **Wochenenden spielen keine Rolle.** Das Gehalt zählt immer zum eingetragenen Zahltag, auch wenn es früher ankommt.
 - **Beim Zusammenführen bleibt der eigene Monatsbeginn,** wie alle Einstellungen. Ein Gehalt, das im Backup am dortigen Monatsbeginn kommt, wechselt auf den eigenen. „Ersetzen“ übernimmt den Beginn aus dem Backup.
 - **Beginn und Ende einer Regel wandern beim neuen Fälligkeitstag mit.** So geht weder die erste noch die letzte Zahlung verloren.
+- **Umstellen nach einem geänderten Fälligkeitstag oder Zahltag:** Jeder Monat behält genau die Zahlung, die er vorher hatte. Dafür kann ein Datum um einen Monat rücken, auch rückwirkend. Sonst fehlte an der Nahtstelle eine Zahlung oder sie zählte doppelt. Regeln ohne solche Änderung bleiben unberührt. Dasselbe gilt beim Zusammenführen mit einem Gerät, dessen Monat anders beginnt.
+- **Ein Budget merkt sich den Tag, an dem es festgelegt wurde.** Daraus ergibt sich bei jedem Monatsbeginn der Zeitraum, ab dem es gilt. Beim Umstellen muss nichts umgerechnet werden, und das laufende Budget bleibt.
+- **Ältere App-Fassungen** (vor dem Monatsbeginn) können ein Backup mit umgestelltem Beginn unter Umständen nicht lesen. Dann zuerst dort die App aktualisieren.
 - **Gehälter werden nach Zeiträumen zusammengeführt.** Jeder Zeitraum hat danach genau ein Gehalt.
 - **Die App prüft jeden Eintrag vor dem Speichern.** Was sie beim nächsten Start nicht lesen könnte, wird nicht geschrieben, die Eingabe bleibt offen.

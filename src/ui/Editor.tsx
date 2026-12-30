@@ -262,7 +262,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
   const parsed = parseAmount(draft.amount);
   // Nur bei einmaligen Ausgaben. Die bearbeitete Buchung selbst zählt nicht doppelt.
   const budgetMonth = !income && !isFix && !rule && isDate(draft.date) ? periodOf(draft.date, monthStart) : null;
-  const budget = category && budgetMonth ? budgetFor(category, budgetMonth) : null;
+  const budget = category && budgetMonth ? budgetFor(category, budgetMonth, monthStart) : null;
   const budgetHint = category && budgetMonth && budget !== null && (
     <BudgetHint id="budget-hinweis" amount={parsed ?? 0} month={budgetMonth}
       state={budgetState(category, budget, postenOfMonth(data, budgetMonth, today).filter((p) => !entry || p.entryId !== entry.id))} />

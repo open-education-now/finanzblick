@@ -1,10 +1,12 @@
-import type { Posten } from './posten.ts';
+import { firstDay, isMonth, periodOf } from './dates.ts';
+import { monthStartOf, type Posten } from './posten.ts';
 import { sum } from './money.ts';
-import type { AppData, BudgetFrom, Category, Cent, MonthStr } from './types.ts';
+import type { AppData, BudgetFrom, Category, Cent, DateStr, MonthStr } from './types.ts';
 
-/** Budget eines Monats, `null` ohne Budget. Vor dem ersten Eintrag gibt es keins. */
-export function budgetFor(category: Category, month: MonthStr): Cent | null {
-  return category.budgets?.findLast((b) => b.from <= month)?.amount ?? null;
+/** Budget eines Zeitraums, `null` ohne Budget. Vor dem ersten Eintrag gibt es keins. */
+export function budgetFor(category: Category, period: MonthStr, start = 1): Cent | null {
+  const since = ({ from }: BudgetFrom) => periodOf(isMonth(from) ? firstDay(from) : from, start);
+  return category.budgets?.findLast((b) => since(b) <= period)?.amount ?? null;
 }
 
 function withBudgets(category: Category, list: BudgetFrom[]): Category {
@@ -12,14 +14,14 @@ function withBudgets(category: Category, list: BudgetFrom[]): Category {
   return list.length > 0 ? { ...rest, budgets: list } : rest;
 }
 
-/** Neues Budget ab einem Monat, `null` beendet es. Frühere Monate bleiben unverändert. */
-export function setBudget(category: Category, from: MonthStr, amount: Cent | null): Category {
+/** Neues Budget ab dem Zeitraum, in dem `from` liegt, `null` beendet es. Frühere bleiben unverändert. */
+export function setBudget(category: Category, from: DateStr | MonthStr, amount: Cent | null): Category {
   const earlier = (category.budgets ?? []).filter((b) => b.from < from);
   // Auch einen unveränderten Betrag festhalten. Sonst gewinnt beim Zusammenführen ein älteres Backup.
   return withBudgets(category, [...earlier, { from, amount }]);
 }
 
-/** Vereinigt zwei Verläufe derselben Kategorie. Beim selben Monat gilt der neuere. */
+/** Vereinigt zwei Verläufe derselben Kategorie. Beim selben Tag gilt der neuere. */
 export function mergeBudgets(target: Category, older: Category, newer: Category): Category {
   const all = new Map([...(older.budgets ?? []), ...(newer.budgets ?? [])].map((b) => [b.from, b]));
   return withBudgets(target, [...all.values()].sort((a, b) => (a.from < b.from ? -1 : 1)));
@@ -55,7 +57,7 @@ export function budgetState(category: Category, budget: Cent, monthPosten: Poste
 export function budgetsOf(data: AppData, month: MonthStr, monthPosten: Posten[]): BudgetState[] {
   return data.categories
     .flatMap((c) => {
-      const budget = budgetFor(c, month);
+      const budget = budgetFor(c, month, monthStartOf(data));
       return budget === null ? [] : [budgetState(c, budget, monthPosten)];
     })
     .sort((a, b) => b.used / b.budget - a.used / a.budget || a.category.order - b.category.order);

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { newSalary } from '../src/ui/SalaryEditor.tsx';
-import { budgetsOf } from '../src/domain/budget.ts';
+import { budgetFor, budgetsOf, setBudget } from '../src/domain/budget.ts';
 import { addDays, addMonths, monthsBetween, periodEnd, periodOf, periodStart } from '../src/domain/dates.ts';
 import { mergeRecords } from '../src/domain/merge.ts';
 import { figures, NO_FILTER, postenBetween, postenOfMonth, previousYear, yearMonths } from '../src/domain/posten.ts';
-import { changeOnly, editFrom, endBefore, hasEnded, firstMonth, versionFor, dueMonth, changeInPeriod, movePayday, nextDue, occurrence, occurrenceIn, setSalaryFrom, averagePerMonth } from '../src/domain/rules.ts';
+import { changeOnly, changeStart, editFrom, endBefore, hasEnded, firstMonth, versionFor, dueMonth, changeInPeriod, movePayday, nextDue, occurrence, occurrenceIn, setSalaryFrom, averagePerMonth } from '../src/domain/rules.ts';
 import type { AppData, Rule } from '../src/domain/types.ts';
 import { isRecord } from '../src/domain/validate.ts';
 import { buy, data, fix, salary } from './helpers.ts';
@@ -225,5 +225,81 @@ describe('Zusammenführen: Gehalt je Zeitraum genau einmal', () => {
   });
   it('neues Gehalt im verschobenen Zeitraum', () => {
     expect(newSalary('2027-03', 1, 26, 26)).toMatchObject({ start: '2027-02-01', versions: [{ from: '2027-03', shift: -1 }] });
+  });
+});
+
+describe('Beginn umstellen, nachdem ein Fälligkeitstag geändert wurde', () => {
+  const months = monthsBetween('2026-12', '2027-12');
+  const perPeriod = (rule: Rule, start: number) => months.map((m) => postenOfMonth(from(data([rule]), start), m, '2027-03-21').map((p) => p.amount));
+
+  it('jeder Monat behält sein Gehalt und seine Miete', () => {
+    const pay = changeInPeriod(on(salary(250000), 15), '2027-03', 1, { dueDay: 26 });
+    const early = changeInPeriod(fix('Miete', 80000), '2027-03', 1, { dueDay: 26 });
+    const twice = changeInPeriod(changeInPeriod(fix('Miete', 80000), '2027-01', 1, { dueDay: 28 }), '2027-03', 1, { dueDay: 3 });
+    for (const rule of [pay, early, twice]) {
+      const moved = changeStart(rule, 1, 26);
+      expect(perPeriod(moved, 26)).toEqual(perPeriod(rule, 1));
+      expect(isRecord(moved)).toBe(true);
+      expect(changeStart(moved, 26, 1)).toEqual(rule);
+    }
+    expect(occurrenceIn(changeStart(pay, 1, 26), '2027-03', 26)?.date).toBe('2027-02-26');
+  });
+  it('ohne geänderten Tag bleibt jedes Datum, wie es ist', () => {
+    for (const day of [1, 15, 26, 31]) {
+      const rule = fix('Miete', 100, { dueDay: day });
+      expect(changeStart(rule, 1, 26)).toBe(rule);
+    }
+  });
+  it('Zufall: nie eine Zahlung doppelt oder ausgefallen, auch über mehrere Umstellungen, mit Beginn und Ende', () => {
+    let seed = 7;
+    const int = (a: number, b: number) => {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return a + Math.floor((seed / 4294967296) * (b - a + 1));
+    };
+    for (let n = 0; n < 1500; n++) {
+      const day = String(int(1, 28)).padStart(2, '0');
+      let start = int(1, 28);
+      let rule = fix('Miete', 100, { dueDay: int(1, 31), start: `2027-0${int(1, 3)}-${day}`, ...(int(0, 1) ? { end: `2027-1${int(0, 1)}-${String(int(1, 30))}`.replace(/-(\d)$/, '-0$1') } : {}) });
+      for (let i = 0; i < 3; i++) {
+        rule = changeInPeriod(rule, dueMonth(rule, `2027-0${int(3, 9)}`, start), start, { dueDay: int(1, 31), amount: int(1, 999) });
+        const next = int(1, 28);
+        const moved = changeStart(rule, start, next);
+        const count = (r: Rule, s: number) => postenBetween(from(data([r]), s), '2025-01-01', '2029-12-31', '2027-03-21').map((p) => p.amount).slice(0, r.end ? undefined : 15);
+        const list = perPeriod(moved, next);
+        const text = JSON.stringify([start, next, rule, moved]);
+        if (!isRecord(moved)) throw new Error(`nicht lesbar ${text}`);
+        if (JSON.stringify(count(moved, next)) !== JSON.stringify(count(rule, start))) throw new Error(`andere Zahlungen ${text}`);
+        // Zwischen erster und letzter Zahlung hat jeder Zeitraum genau eine.
+        const used = list.map((l) => l.length);
+        const inner = used.slice(used.findIndex((x) => x > 0), used.findLastIndex((x) => x > 0) + 1);
+        if (inner.some((x) => x !== 1)) throw new Error(`doppelt oder ausgefallen ${used} ${text}`);
+        rule = moved;
+        start = next;
+      }
+    }
+  });
+  it('Zusammenführen: Fixkosten von einem Gerät mit anderem Beginn zählen je Monat einmal', () => {
+    const mine = data([fix('Miete', 80000)]);
+    const theirs = changeInPeriod(mine.rules[0]!, '2027-03', 26, { dueDay: 28 });
+    const other = { ...from(mine, 26).settings, updatedAt: 9 };
+    const { put } = mergeRecords([mine.settings, ...mine.rules], [other, { ...theirs, updatedAt: 9 }]);
+    expect(perPeriod(put[0] as Rule, 1).slice(1)).toEqual(months.slice(1).map(() => [80000]));
+  });
+});
+
+describe('Budgets beim Umstellen des Beginns', () => {
+  const food = data([]).categories.find((c) => c.name === 'Lebensmittel')!;
+  it('das Budget gilt im laufenden Zeitraum weiter, frühere bleiben ohne', () => {
+    for (let start = 1; start <= 28; start++) for (const today of ['2027-03-05', '2027-03-28', '2027-12-31', '2028-02-29']) {
+      const c = setBudget(food, today, 30000);
+      expect(isRecord(c)).toBe(true);
+      expect(budgetFor(c, periodOf(today, start), start)).toBe(30000);
+      expect(budgetFor(c, addMonths(periodOf(today, start), -1), start)).toBeNull();
+    }
+  });
+  it('mehrere Änderungen: im Zeitraum gilt die letzte', () => {
+    const c = setBudget(setBudget(food, '2027-03-05', 30000), '2027-03-12', 20000);
+    expect(['2027-02', '2027-03'].map((m) => budgetFor(c, m))).toEqual([null, 20000]);
+    expect(['2027-01', '2027-02', '2027-03'].map((m) => budgetFor(c, m, 10))).toEqual([null, 30000, 20000]);
   });
 });

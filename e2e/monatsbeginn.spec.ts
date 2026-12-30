@@ -167,3 +167,50 @@ test('Fälligkeitstag im ersten Monat zweimal ändern übersteht den Neustart', 
   await unlock(page, PIN);
   await expect(left(page)).toHaveText(euro('800,00'));
 });
+
+test('Zahltag und Fälligkeitstag geändert, danach Beginn umgestellt: nichts fehlt, nichts zählt doppelt', async ({ page }) => {
+  await setup(page, { salary: '2500', fix: { Miete: '800' }, start: { year: 2027, month: 1 } });
+  await page.goto('./#/einnahmen/gehalt');
+  await page.locator('main').getByRole('button', { name: /^März/ }).click();
+  await page.getByLabel('Zahltag').selectOption('26');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.goto('./#/fixkosten');
+  await page.getByRole('button', { name: /^Miete/ }).click();
+  await page.getByLabel('Fälligkeitstag').selectOption('28');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByRole('button', { name: /^Ab diesem Monat/ }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  for (const day of ['26', '10', '1']) {
+    await beginOn(page, day);
+    await page.goto('./#/uebersicht');
+    for (const step of ['Vorheriger Monat', 'Nächster Monat', 'Nächster Monat', 'Vorheriger Monat']) {
+      await expect(left(page)).toHaveText(euro('1.700,00'));
+      await page.getByRole('button', { name: step }).click();
+    }
+  }
+  await page.reload();
+  await unlock(page, PIN);
+  await expect(left(page)).toHaveText(euro('1.700,00'));
+  await expect(page.getByText(/nicht lesbar/)).toHaveCount(0);
+});
+
+test('Budget gilt nach dem Umstellen im laufenden Monat weiter', async ({ page }) => {
+  await setup(page, { salary: '2500', now: new Date('2027-03-05T10:00:00+01:00') });
+  await addExpense(page, '120', 'Lebensmittel');
+  await page.getByRole('button', { name: 'Monatsbudget festlegen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Lebensmittel/ }).click();
+  await page.getByLabel('Budget pro Monat in Euro').fill('300');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  const budget = page.getByRole('list', { name: 'Budgets' });
+  for (const [day, month] of [['10', 'Februar'], ['26', 'März'], ['1', 'März']] as const) {
+    await beginOn(page, day);
+    await page.goto('./#/uebersicht');
+    await expect(page.getByRole('button', { name: /Monat wählen/ })).toContainText(month);
+    await expect(budget).toContainText(`noch ${euro('180,00')} von ${euro('300,00')}`);
+    await page.getByRole('button', { name: 'Vorheriger Monat' }).click();
+    await expect(budget).toBeHidden();
+    await page.getByRole('button', { name: 'Nächster Monat' }).click();
+  }
+});

@@ -1,4 +1,4 @@
-import { addDays, addMonths, dateInMonth, firstDay, lastDay, monthIndex, monthOf, monthsBetween, periodEnd, periodOf, periodStart } from './dates.ts';
+import { addDays, addMonths, dateInMonth, dayOf, firstDay, lastDay, monthIndex, monthOf, monthsBetween, periodEnd, periodOf, periodStart } from './dates.ts';
 import { sum } from './money.ts';
 import type { Cent, DateStr, Interval, MonthStr, Rule, RuleTerms, RuleVersion } from './types.ts';
 
@@ -266,6 +266,41 @@ export function movePayday(rule: Rule, from: number, to: number): Rule {
   });
   const [first] = versions;
   return { ...rule, versions, start: first ? firstDay(addMonths(first.from, first.shift ?? 0)) : rule.start };
+}
+
+/**
+ * Passt eine Regel an einen anderen Monatsbeginn an. Meist ist nichts zu tun: Die Daten bleiben, nur die Einteilung wechselt.
+ * Wurde der Fälligkeitstag aber einmal geändert, könnten an der Nahtstelle zwei Zahlungen in einen Zeitraum fallen oder keine.
+ * Dann behält jeder Zeitraum die Zahlung, die er vorher hatte, und das Datum rückt in den passenden Kalendermonat.
+ */
+export function changeStart(rule: Rule, from: number, to: number): Rule {
+  const offset = (v: RuleVersion, start: number) =>
+    monthIndex(periodOf(dateInMonth(addMonths(v.from, v.shift ?? 0), v.dueDay), start)) - monthIndex(v.from);
+  if (from === to || new Set(rule.versions.map((v) => offset(v, to))).size < 2) return rule;
+  const next: Rule = {
+    ...rule,
+    versions: rule.versions.map(({ shift: _old, ...v }, i) => {
+      const period = addMonths(v.from, offset(rule.versions[i]!, from));
+      const shift = shiftTo(v.from, dayInPeriod(period, v.dueDay, to));
+      return shift === undefined ? v : { ...v, shift };
+    }),
+  };
+
+  // Beginn und Ende rücken mit, damit genau dieselben Zahlungen übrig bleiben.
+  const moved = (d: DateStr, m: MonthStr) =>
+    dateInMonth(addMonths(monthOf(d), (versionFor(next, m).shift ?? 0) - (versionFor(rule, m).shift ?? 0)), dayOf(d));
+  let first = rule.versions[0]!.from;
+  while (dateFor(rule, first) < rule.start) first = addMonths(first, 1);
+  next.start = moved(rule.start, first);
+  if (dateFor(next, first) < next.start || dateFor(next, addMonths(first, -1)) >= next.start) next.start = dateFor(next, first);
+  if (rule.end !== null) {
+    let last = addMonths(monthOf(rule.end), 1 - (versionFor(rule, '9999-12').shift ?? 0));
+    while (dateFor(rule, last) > rule.end) last = addMonths(last, -1);
+    const end = moved(rule.end, last);
+    const after = dateFor(next, addMonths(last, 1));
+    next.end = dateFor(next, last) > end ? dateFor(next, last) : after <= end ? addDays(after, -1) : end;
+  }
+  return next;
 }
 
 /** Führt jede Fassung und Abweichung des Gehalts unter dem Zeitraum, in dem die Zahlung liegt. Die Zahlungen bleiben gleich. */

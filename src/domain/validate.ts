@@ -34,7 +34,7 @@ function isOverride([month, o]: [string, unknown]): boolean {
 function isBudgets(v: unknown): boolean {
   return (
     Array.isArray(v) && v.length > 0 &&
-    v.every((b, i) => isObj(b) && isMonth(b.from) && (b.amount === null || (isAmount(b.amount) && b.amount !== 0)) && (i === 0 || b.from > v[i - 1].from))
+    v.every((b, i) => isObj(b) && (isMonth(b.from) || isDate(b.from)) && (b.amount === null || (isAmount(b.amount) && b.amount !== 0)) && (i === 0 || b.from > v[i - 1].from))
   );
 }
 

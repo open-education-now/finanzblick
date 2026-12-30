@@ -22,12 +22,12 @@ export function backupDue(data: AppData, now = Date.now()): boolean {
 }
 
 export function Overview() {
-  const { data, today, thisMonth, month, edit } = useApp();
+  const { data, today, monthStart, thisMonth, month, edit } = useApp();
   const posten = useMemo(() => postenOfMonth(data, month, today), [data, month, today]);
   const f = figures(posten);
   const slices = useMemo(() => slicesOf(posten, data.categories), [posten, data.categories]);
   const budgets = useMemo(() => budgetsOf(data, month, posten), [data, month, posten]);
-  const anyBudget = budgets.length > 0 || data.categories.some((c) => budgetFor(c, thisMonth) !== null);
+  const anyBudget = budgets.length > 0 || data.categories.some((c) => budgetFor(c, thisMonth, monthStart) !== null);
   const [sheet, setSheet] = useState<{ kind: 'liste' } | { kind: 'kategorie' | 'budget'; id: string } | null>(null);
   // Das erste Budget erscheint weiter oben als der Knopf dafür. Dann dorthin rollen.
   const isFirst = useRef(false);

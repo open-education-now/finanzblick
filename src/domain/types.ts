@@ -21,9 +21,13 @@ interface Base {
   updatedAt: number;
 }
 
-/** Monatsbudget ab einem Monat. `null` heißt: ab hier keins mehr. */
+/** Monatsbudget. `null` heißt: ab hier keins mehr. */
 export interface BudgetFrom {
-  from: MonthStr;
+  /**
+   * Tag, an dem es festgelegt wurde. Es gilt ab dem Zeitraum, in dem dieser Tag liegt, bei jedem Monatsbeginn.
+   * Ein Monat ohne Tag steht für seinen Ersten.
+   */
+  from: DateStr | MonthStr;
   amount: Cent | null;
 }
 
