@@ -81,6 +81,31 @@ test('Eintragen mit der Zahlentastatur in fünf Griffen', async ({ page }) => {
   await expect(page.getByTestId('donut-summe')).toHaveText(euro('4,29'));
 });
 
+test('Betrag bearbeiten: die erste Taste ersetzt ihn, weitere hängen an', async ({ page }) => {
+  await setup(page, { fix: { Miete: '800' } });
+  await addExpense(page, '12,50', 'Lebensmittel');
+  const amount = page.getByLabel('Betrag in Euro');
+  const press = async (...keys: string[]) => {
+    for (const key of keys) await page.getByRole('button', { name: key, exact: true }).tap();
+  };
+  await page.getByRole('button', { name: /12,50/ }).last().tap();
+  await expect(amount).toHaveValue('12,50');
+  await page.getByRole('dialog').getByRole('button', { name: 'Auto', exact: true }).tap();
+  await press('3', '4');
+  await expect(amount).toHaveValue('34');
+  await amount.tap();
+  await press('5', 'Komma', '5');
+  await expect(amount).toHaveValue('5,5');
+  await press('Letzte Ziffer löschen');
+  await expect(amount).toHaveValue('5,');
+  await amount.tap();
+  await press('Letzte Ziffer löschen');
+  await expect(amount).toHaveValue('');
+  await press('7');
+  await page.getByRole('button', { name: 'Speichern' }).tap();
+  await expect(page.getByTestId('donut-summe')).toHaveText(euro('807,00'));
+});
+
 test('Formular erklärt Fehler und verliert nichts', async ({ page }) => {
   await setup(page);
   await page.getByRole('button', { name: 'Neuer Eintrag' }).click();

@@ -1,4 +1,16 @@
 import { Delete } from 'lucide-react';
+import { type SyntheticEvent, useState } from 'react';
+import { isTouch } from '../state/device.ts';
+
+/** Ein angetippter Betrag wird markiert, und die nächste Taste ersetzt ihn. Mit einer echten Tastatur macht das der Browser. */
+export function useReplace(initial: boolean) {
+  const [replace, setReplace] = useState(initial);
+  const mark = (e: SyntheticEvent<HTMLInputElement>) => {
+    e.currentTarget.select();
+    setReplace(true);
+  };
+  return { replace, typed: () => setReplace(false), field: { onFocus: mark, onClick: isTouch ? mark : undefined } };
+}
 
 /** Eigene Zahlentastatur: immer mit Komma, große Tasten im Daumenbereich. */
 export function Keypad({ value, onChange }: { value: string; onChange: (v: string) => void }) {

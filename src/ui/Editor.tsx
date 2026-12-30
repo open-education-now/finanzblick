@@ -16,7 +16,7 @@ import { type EditorTarget, useApp } from '../state/app.ts';
 import { isTouch } from '../state/device.ts';
 import { BudgetHint } from './Budget.tsx';
 import { CategoryIcon } from './icons.tsx';
-import { Keypad } from './Keypad.tsx';
+import { Keypad, useReplace } from './Keypad.tsx';
 import { Amount, Field, Segmented } from './parts.tsx';
 import { Confirm, Sheet } from './Sheet.tsx';
 
@@ -102,6 +102,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
   const [askScope, setAskScope] = useState<Partial<RuleTerms> | null>(null);
   const [confirm, setConfirm] = useState<'beenden' | 'loeschen' | null>(null);
   const [busy, setBusy] = useState(false);
+  const { replace, typed, field } = useReplace(entry !== null || rule !== null);
   const amountRef = useRef<HTMLInputElement>(null);
   const categories = useMemo(() => sortedCategories(data, draft.categoryId), [data]); // Reihenfolge bleibt während der Eingabe stabil
 
@@ -110,6 +111,10 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
     setDraft(next);
     setErrors({});
     if (target.mode === 'neu') pendingDraft = next;
+  };
+  const changeAmount = (amount: string) => {
+    typed();
+    update({ amount });
   };
   const close = () => {
     pendingDraft = null;
@@ -261,7 +266,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
         <>
           {errors.save && <p className="fehler" role="alert">{errors.save}</p>}
           {budgetHint}
-          {keypad && <Keypad value={draft.amount} onChange={(amount) => update({ amount })} />}
+          {keypad && <Keypad value={replace ? '' : draft.amount} onChange={changeAmount} />}
           <button type="submit" form="eintrag" className="knopf breit" disabled={busy}>Speichern</button>
         </>
       }
@@ -285,7 +290,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
           <label htmlFor="betrag" className="nur-vorlesen">Betrag in Euro</label>
           <input
             ref={amountRef} id="betrag" data-autofocus inputMode={isTouch ? 'none' : 'decimal'} placeholder="0,00"
-            value={draft.amount} onChange={(e) => update({ amount: e.target.value })}
+            value={draft.amount} onChange={(e) => changeAmount(e.target.value)} {...field}
             aria-invalid={Boolean(errors.amount)} aria-describedby={errors.amount ? 'betrag-fehler' : budgetHint ? 'budget-hinweis' : undefined}
           />
           <span aria-hidden="true">€</span>

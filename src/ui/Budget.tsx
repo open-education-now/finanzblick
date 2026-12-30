@@ -7,7 +7,7 @@ import type { Category, Cent, MonthStr } from '../domain/types.ts';
 import { useApp } from '../state/app.ts';
 import { isTouch } from '../state/device.ts';
 import { CategoryIcon } from './icons.tsx';
-import { Keypad } from './Keypad.tsx';
+import { Keypad, useReplace } from './Keypad.tsx';
 import { Amount, Section } from './parts.tsx';
 import { Sheet } from './Sheet.tsx';
 
@@ -129,15 +129,14 @@ export function BudgetEditor({ category, onClose, onSaved }: { category: Categor
   const before = addMonths(thisMonth, -1);
   const current = budgetFor(category, thisMonth);
   const [amount, setAmount] = useState(current === null ? '' : formatPlain(current));
-  // Die erste Ziffer ersetzt den alten Betrag, so als wäre er markiert. Antippen markiert ihn erneut.
-  const [replace, setReplace] = useState(current !== null);
+  const { replace, typed, field } = useReplace(current !== null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   const change = (value: string) => {
     setAmount(value);
-    setReplace(false);
+    typed();
     setError(null);
   };
   const store = async (value: Cent | null, message: string) => {
@@ -174,7 +173,7 @@ export function BudgetEditor({ category, onClose, onSaved }: { category: Categor
           <label htmlFor="budget-betrag" className="nur-vorlesen">Budget pro Monat in Euro</label>
           <input
             ref={input} id="budget-betrag" data-autofocus inputMode={isTouch ? 'none' : 'decimal'} placeholder="0,00"
-            value={amount} onChange={(e) => change(e.target.value)} onFocus={(e) => e.target.select()} onClick={(e) => { if (isTouch) { e.currentTarget.select(); setReplace(true); } }}
+            value={amount} onChange={(e) => change(e.target.value)} {...field}
             aria-invalid={Boolean(error)} aria-describedby={error ? 'budget-fehler budget-gilt' : 'budget-gilt'}
           />
           <span aria-hidden="true">€</span>
