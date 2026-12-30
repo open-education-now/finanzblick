@@ -20,7 +20,11 @@ export interface Occurrence {
   categoryId: string | null;
   /** Der Betrag weicht nur in diesem Monat ab. */
   overridden: boolean;
+  inBudget: boolean;
 }
+
+/** Ohne eigene Wahl zählt nur Monatliches zum Budget. Eine Jahreszahlung würde es in ihrem Monat sprengen. */
+export const countsInBudget = (terms: Pick<RuleTerms, 'interval' | 'inBudget'>): boolean => terms.inBudget ?? terms.interval === 1;
 
 /** Die in einem Monat gültige Fassung. */
 export function versionFor(rule: Rule, m: MonthStr): RuleVersion {
@@ -50,6 +54,7 @@ export function occurrence(rule: Rule, m: MonthStr): Occurrence | null {
     amount: override?.amount ?? v.amount,
     categoryId: v.categoryId,
     overridden: override?.amount !== undefined,
+    inBudget: countsInBudget(v),
   };
 }
 

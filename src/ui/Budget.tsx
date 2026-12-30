@@ -1,8 +1,9 @@
 import { ChevronRight, TriangleAlert } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { budgetFor, type BudgetState, setBudget, spentIn } from '../domain/budget.ts';
+import { budgetFor, budgetState, type BudgetState, setBudget } from '../domain/budget.ts';
 import { addMonths, formatMonth, monthNumber, monthOf, MONTHS } from '../domain/dates.ts';
 import { formatEuro, formatPlain, parseAmount } from '../domain/money.ts';
+import { postenOfMonth } from '../domain/posten.ts';
 import type { Category, Cent, MonthStr } from '../domain/types.ts';
 import { useApp } from '../state/app.ts';
 import { isTouch } from '../state/device.ts';
@@ -25,7 +26,7 @@ function BudgetText({ state: { budget, used, rest }, phase }: { state: BudgetSta
 
 /** Name oder Überschrift, Zustand in Worten und Balken. */
 function BudgetInfo({ state, phase, title }: { state: BudgetState; phase: Phase; title: string }) {
-  const { budget, used, rest, fixed, open } = state;
+  const { budget, used, rest, fixed, open, excluded } = state;
   const over = rest < 0 && phase !== 'geplant';
   const parts = over ? [budget / used, -rest / used] : [Math.min(1, used / budget)];
   return (
@@ -38,6 +39,7 @@ function BudgetInfo({ state, phase, title }: { state: BudgetState; phase: Phase;
       {fixed > 0 && (
         <span className="budget-fix">davon Fixkosten {formatEuro(fixed)}{open > 0 && `, ${open === fixed ? '' : `${formatEuro(open)} `}noch offen`}</span>
       )}
+      {excluded > 0 && <span className="budget-fix">{formatEuro(excluded)} Fixkosten nicht eingerechnet</span>}
       <span className="budget-balken" aria-hidden="true">
         {parts.map((p, i) => <i key={i} style={{ width: `${p * 100}%` }} />)}
       </span>
@@ -156,9 +158,15 @@ export function BudgetEditor({ category, onClose, onSaved }: { category: Categor
       : amount.trim() ? 'Diesen Betrag verstehe ich nicht. Beispiel: 300 oder 12,50' : 'Bitte gib einen Betrag ein.');
     input.current?.focus();
   };
-  const spent = (m: MonthStr) => (
-    <div><dt>Ausgaben im {MONTHS[monthNumber(m) - 1]}</dt><dd><Amount cents={spentIn(data, category.id, m, today)} /></dd></div>
-  );
+  const spent = (m: MonthStr) => {
+    const { used, excluded } = budgetState(category, 0, postenOfMonth(data, m, today));
+    return (
+      <div>
+        <dt>Ausgaben im {MONTHS[monthNumber(m) - 1]}</dt>
+        <dd><Amount cents={used} />{excluded > 0 && <small>ohne {formatEuro(excluded)} Fixkosten</small>}</dd>
+      </div>
+    );
+  };
 
   return (
     <Sheet full title={`Budget: ${category.name}`} onClose={onClose}
@@ -180,6 +188,9 @@ export function BudgetEditor({ category, onClose, onSaved }: { category: Categor
         </div>
         {error && <p id="budget-fehler" className="fehler mittig" role="alert">{error}</p>}
         <p id="budget-gilt" className="feld-hinweis mittig">Gilt ab {formatMonth(thisMonth)} jeden Monat. Frühere Monate bleiben unverändert.</p>
+        {category.budgets?.some((b) => b.from > thisMonth) && (
+          <p className="feld-hinweis mittig">Es gibt schon Budgets für spätere Monate, sie werden ersetzt. Stimmt das Datum deines Geräts?</p>
+        )}
         <dl className="budget-vergleich">{spent(thisMonth)}{spent(before)}</dl>
       </form>
       {current !== null && (

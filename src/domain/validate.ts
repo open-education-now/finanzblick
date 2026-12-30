@@ -14,7 +14,8 @@ const isRef = (v: unknown) => v === null || isId(v);
 function isVersion(v: unknown): boolean {
   return (
     isObj(v) && isMonth(v.from) && isMonth(v.anchor) && isAmount(v.amount) && isRef(v.categoryId) &&
-    oneOf(v.interval, 1, 3, 6, 12) && isCount(v.dueDay) && (v.dueDay as number) >= 1 && (v.dueDay as number) <= 31
+    oneOf(v.interval, 1, 3, 6, 12) && isCount(v.dueDay) && (v.dueDay as number) >= 1 && (v.dueDay as number) <= 31 &&
+    (v.inBudget === undefined || typeof v.inBudget === 'boolean')
   );
 }
 

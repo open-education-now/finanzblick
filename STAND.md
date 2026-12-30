@@ -8,5 +8,4 @@
 ## Offen
 
 - Farbschema, Einrichtung und Rundgang sind noch nicht auf einem echten Handy bestätigt.
-- Zusammenführen: Wurde eine Kategorie umbenannt und eine neue mit dem alten Namen angelegt, fallen beide auf einem frischen Gerät zusammen. Bestand schon vor den Budgets, jetzt geht dabei auch ein Budget verloren.
-- Budget speichern bei stark zurückgestellter Geräteuhr ersetzt spätere Budgetstände.
+- Zusammenführen: Wurde eine Startkategorie nur umbenannt und das andere Gerät später eingerichtet, gilt wieder der Startname. Buchungen sind nicht betroffen.

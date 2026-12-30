@@ -589,6 +589,7 @@ td:last-child { color: var(--text); }
 .budget-vergleich { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; padding: 12px 16px; border-radius: 14px; background: var(--akzent-zart); }
 .budget-vergleich dt { color: var(--text-leise); font-size: 14px; }
 .budget-vergleich dd { margin: 0; font-weight: 600; }
+.budget-vergleich small { display: block; color: var(--text-leise); font-size: 13px; font-weight: 400; }
 .budget-hinweis { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 8px; min-height: 24px; margin-bottom: 8px; color: var(--text-leise); font-size: 15px; text-align: center; }
 
 /* ---------- Rundgang ---------- */

@@ -8,7 +8,7 @@ import {
 import { formatEuro, formatPlain, parseAmount } from '../domain/money.ts';
 import { postenOfMonth } from '../domain/posten.ts';
 import {
-  anchorOptions, changeFrom, changeOnly, clearOverride, dueDate, endBefore, INTERVAL_LABEL, INTERVALS, nextDue, occurrence,
+  anchorOptions, countsInBudget, changeFrom, changeOnly, clearOverride, dueDate, endBefore, INTERVAL_LABEL, INTERVALS, nextDue, occurrence,
   removeVersion, skipMonth, versionFor, withStart,
 } from '../domain/rules.ts';
 import type { AppData, Category, Entry, Interval, Kind, MonthStr, Rule, RuleTerms } from '../domain/types.ts';
@@ -37,6 +37,8 @@ interface Draft {
   end: string;
   dueDay: number;
   anchor: MonthStr;
+  /** `null`: nicht selbst gewählt, dann entscheidet der Rhythmus. */
+  inBudget: boolean | null;
 }
 
 /** Angefangener neuer Eintrag. Bleibt im Arbeitsspeicher, falls die App zwischendurch sperrt. */
@@ -60,7 +62,7 @@ function sortedCategories(data: AppData, keep: string | null): Category[] {
 function initialDraft(target: Target, month: MonthStr, today: string): Draft {
   const base: Draft = {
     kind: 'ausgabe', fix: false, fixTouched: false, intervalTouched: false, amount: '', categoryId: null, date: today, note: '',
-    interval: 1, start: firstDay(month), end: '', dueDay: 1, anchor: month,
+    interval: 1, start: firstDay(month), end: '', dueDay: 1, anchor: month, inBudget: null,
   };
   if (target.mode === 'neu') {
     return pendingDraft ?? {
@@ -80,6 +82,7 @@ function initialDraft(target: Target, month: MonthStr, today: string): Draft {
     categoryId: v.categoryId, date: occurrence(target.rule, month)?.date ?? today, note: target.rule.name,
     interval: v.interval, start: target.rule.start, end: target.rule.end ?? '', dueDay: v.dueDay,
     anchor: anchorOptions(month, v.interval).find((m) => (monthIndex(m) - monthIndex(v.anchor)) % v.interval === 0) ?? v.anchor,
+    inBudget: v.inBudget ?? null,
   };
 }
 
@@ -145,7 +148,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
     return {
       type: 'rule', kind: 'fix', id: newId(), name, start: draft.start, end: draft.end || null, overrides: {},
       createdAt: Date.now(), updatedAt: Date.now(),
-      versions: [{ from, amount, interval: draft.interval, dueDay: draft.dueDay, anchor, categoryId: draft.categoryId }],
+      versions: [{ from, amount, interval: draft.interval, dueDay: draft.dueDay, anchor, categoryId: draft.categoryId, ...(draft.inBudget !== null && { inBudget: draft.inBudget }) }],
     };
   };
 
@@ -206,6 +209,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
       patch.interval = draft.interval;
       patch.anchor = anchor;
     }
+    if (draft.inBudget !== null && draft.inBudget !== old.inBudget) patch.inBudget = draft.inBudget;
     if (Object.keys(patch).length === 0) void store({ put: [withFrame(r)] }, 'Fixkosten geändert');
     else setAskScope(patch);
   };
@@ -213,6 +217,8 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
   const onFocus = (e: FocusEvent) => {
     if (!isTouch) return;
     if (e.target === amountRef.current) setKeypad(true);
+    // Der Schalter braucht keine Tastatur. Klappte hier etwas ein, rutschte er unter dem Finger weg.
+    else if (e.target instanceof HTMLInputElement && e.target.type === 'checkbox') return;
     else if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) setKeypad(false);
   };
 
@@ -255,6 +261,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
     <BudgetHint id="budget-hinweis" amount={parsed ?? 0} month={budgetMonth}
       state={budgetState(category, budget, postenOfMonth(data, budgetMonth, today).filter((p) => !entry || p.entryId !== entry.id))} />
   );
+  const inBudget = countsInBudget({ interval: draft.interval, inBudget: draft.inBudget ?? undefined });
   const preview = isFix && isDate(draft.start) ? nextDue(buildRule(parsed ?? 0), today) : null;
 
   return (
@@ -373,6 +380,12 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
                 {(id) => <input id={id} type="date" value={draft.end} onChange={(e) => update({ end: e.target.value })} />}
               </Field>
             </div>
+            <label className="haken">
+              <input type="checkbox" checked={inBudget} aria-describedby="im-budget" onChange={(e) => update({ inBudget: e.target.checked })} /> Ins Monatsbudget einrechnen
+            </label>
+            <p id="im-budget" className="feld-hinweis">
+              {inBudget ? 'Zählt mit, falls die Kategorie ein Budget hat.' : 'Belastet das Budget der Kategorie nicht. „Noch übrig“ sinkt trotzdem.'}
+            </p>
             {!rule && preview && <p className="feld-hinweis">Nächste Fälligkeit: {formatDate(preview)}</p>}
           </>
         )}

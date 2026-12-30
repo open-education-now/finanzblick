@@ -132,3 +132,35 @@ test('Erstes Budget aus einem früheren Monat: der Fokus bleibt beim Blättern s
   await expect(row(page, 'Lebensmittel')).toBeVisible();
   await expect(next).toBeFocused();
 });
+
+test('Schalter an den Fixkosten: zählt zum Budget oder nicht', async ({ page }) => {
+  await setup(page, { salary: '2500' });
+  await setFirst(page, 'Auto', '200');
+  await page.getByRole('button', { name: 'Neuer Eintrag' }).click();
+  const form = page.getByRole('dialog');
+  const toggle = form.getByLabel('Ins Monatsbudget einrechnen');
+  await form.getByLabel('Betrag in Euro').fill('144');
+  await form.getByRole('button', { name: 'Auto', exact: true }).click();
+  await form.getByRole('button', { name: 'Fixkosten', exact: true }).click();
+  await expect(toggle).toBeChecked();
+  await form.getByLabel('Rhythmus').selectOption('12');
+  await expect(toggle).not.toBeChecked();
+  await form.getByLabel('Bezeichnung').fill('Steuer');
+  await form.getByRole('button', { name: 'Speichern' }).click();
+  await expect(row(page, 'Auto')).toContainText(`noch ${euro('200,00')} von ${euro('200,00')}`);
+  await expect(row(page, 'Auto')).toContainText(`${euro('144,00')} Fixkosten nicht eingerechnet`);
+  await expect(page.locator('.kopf-zahl')).toHaveText(euro('2.356,00'));
+
+  await page.goto('./#/fixkosten');
+  await page.getByRole('button', { name: /Steuer/ }).first().click();
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await form.getByLabel('Rhythmus').selectOption('6');
+  await expect(toggle).toBeChecked();
+  await form.getByLabel('Rhythmus').selectOption('12');
+  await form.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByRole('button', { name: /^Ab diesem Monat/ }).click();
+  await page.goto('./#/uebersicht');
+  await expect(row(page, 'Auto')).toContainText(`noch ${euro('56,00')} von ${euro('200,00')}`);
+  await expect(page.locator('.kopf-zahl')).toHaveText(euro('2.356,00'));
+});

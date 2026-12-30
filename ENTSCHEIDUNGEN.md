@@ -29,7 +29,7 @@
 
 - **Backup-Passwort merken** ist möglich, verschlüsselt auf dem Gerät. Es steht nie im Backup.
 - **Jedes neue Backup wird probeweise gelesen,** bevor die App es anbietet.
-- **Zusammenführen:** Die neuere Fassung gewinnt. Gleichnamige Kategorien werden vereint, identische Fixkosten übersprungen, ähnliche gemeldet, Gehaltsverläufe zusammengelegt. Einträge, die du nach dem Backup gelöscht hast, können dabei zurückkommen.
+- **Zusammenführen:** Die neuere Fassung gewinnt. Gleichnamige Kategorien werden vereint, außer das Backup führt sie selbst als zwei. Hat eine Seite umbenannt und den alten Namen neu vergeben, gelten ihre Namen. Identische Fixkosten werden übersprungen, ähnliche gemeldet, Gehaltsverläufe zusammengelegt. Einträge, die du nach dem Backup gelöscht hast, können dabei zurückkommen.
 - **Beschädigte Datensätze** werden gemeldet und nie gelöscht.
 - **CSV:** Ausgaben sind negativ. Texte, die Excel als Formel ausführen könnte, werden entschärft.
 
@@ -69,7 +69,7 @@
 
 ## Budgets (freigegeben am 30.12.2026)
 
-- **Alle Ausgaben einer Kategorie zählen,** auch Fixkosten, noch offene ab dem Monatsersten. So passt die Zahl zum Kreisdiagramm. Die Zeile „davon Fixkosten“ erklärt Monate mit hohen Einmalbeträgen wie der Kfz-Steuer.
+- **Ein Schalter je Fixkosten entscheidet, ob sie zum Budget zählen.** Ohne eigene Wahl zählt Monatliches mit, noch offenes ab dem Monatsersten. Vierteljährliches bis Jährliches zählt nicht, sonst sprengt etwa die Kfz-Steuer das Budget in ihrem Monat. Was nicht zählt, steht als eigene Zeile dabei, weil das Kreisdiagramm weiter alles zeigt. Der Schalter gilt ab einem Monat, wie jede Änderung an Fixkosten.
 - **Kein Übertrag.** Jeder Monat beginnt neu, sonst würde eine nachgetragene Ausgabe still den Folgemonat ändern.
 - **Änderungen gelten ab dem laufenden Monat.** Frühere Monate behalten ihr Budget.
 - **„Noch übrig“ bleibt unberührt.** Ein Budget ist ein Vorsatz, kein vorhandenes Geld.
@@ -78,3 +78,4 @@
 - **Archivieren beendet das Budget** ab dem laufenden Monat.
 - **Gespeichert wird das Budget an der Kategorie,** als Feld, das fehlen darf. Ältere App-Fassungen können neue Backups deshalb weiter lesen, zeigen aber keine Budgets.
 - **Zusammenführen** vereinigt die Verläufe. Haben beide Seiten ein Budget für denselben Monat, gilt das der zuletzt geänderten Kategorie.
+- **Spätere Budgets werden beim Speichern ersetzt.** Sie entstehen nur durch eine falsche Geräteuhr. Ob sie jetzt oder früher falsch ging, ist den Daten nicht anzusehen, deshalb fragt die App nach dem Datum.

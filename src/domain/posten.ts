@@ -21,6 +21,8 @@ export interface Posten {
   createdAt: number;
   entryId?: string;
   ruleId?: string;
+  /** Fixkosten, die nicht zum Monatsbudget zählen. */
+  offBudget?: boolean;
 }
 
 /** Alle Einnahmen und Ausgaben eines Zeitraums. Jede Regel zählt je Monat höchstens einmal. */
@@ -45,7 +47,7 @@ export function postenBetween(data: AppData, from: DateStr, to: DateStr, today: 
       result.push({
         key: `${rule.id}:${m}`, kind: rule.kind === 'gehalt' ? 'einnahme' : 'ausgabe', fix: true,
         amount: occ.amount, date: occ.date, categoryId: occ.categoryId, title: rule.name,
-        createdAt: rule.createdAt, ruleId: rule.id,
+        createdAt: rule.createdAt, ruleId: rule.id, offBudget: !occ.inBudget,
         status: m > thisMonth ? 'geplant' : occ.date > today ? 'offen' : 'gebucht',
       });
     }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { budgetFor, budgetsOf, setBudget } from '../src/domain/budget.ts';
 import { mergeRecords } from '../src/domain/merge.ts';
 import { figures, postenOfMonth } from '../src/domain/posten.ts';
+import { changeFrom, occurrence } from '../src/domain/rules.ts';
 import type { BudgetFrom, Category, Entry } from '../src/domain/types.ts';
 import { isRecord } from '../src/domain/validate.ts';
 import { buy, cat, data, fix, salary, uuid } from './helpers.ts';
@@ -35,11 +36,27 @@ describe('Budgets rechnen', () => {
   it('Zahlenbeispiel über vier Monate', () => {
     expect(table('2027-01')).toEqual({});
     expect(table('2027-02')).toEqual({ Lebensmittel: [30000, 30000, 0], Auto: [20000, 13001, 6999], Freizeit: [5000, 5001, -1] });
-    expect(table('2027-03')).toEqual({ Lebensmittel: [32000, 24000, 8000], Auto: [20000, 24900, -4900] });
+    expect(table('2027-03')).toEqual({ Lebensmittel: [32000, 24000, 8000], Auto: [20000, 10500, 9500] });
     expect(table('2027-04')).toEqual({ Lebensmittel: [32000, 2500, 29500], Auto: [20000, 6000, 14000] });
   });
   it('nennt Fixkosten und davon noch offene', () => {
-    expect(states('2027-03').find((s) => s.category.name === 'Auto')).toMatchObject({ fixed: 20400, open: 6000 });
+    expect(states('2027-03').find((s) => s.category.name === 'Auto')).toMatchObject({ fixed: 6000, open: 6000, excluded: 14400 });
+  });
+  it('der Schalter an den Fixkosten entscheidet, ohne Wahl zählt nur Monatliches', () => {
+    const auto = (interval: 1 | 12, inBudget?: boolean) => {
+      const rule = fix('Steuer', 14400, { category: 'Auto', interval, anchor: '2027-03', dueDay: 10 });
+      rule.versions = rule.versions.map((v) => (inBudget === undefined ? v : { ...v, inBudget }));
+      expect(isRecord(rule)).toBe(true);
+      const d = { ...data([rule]), categories: withBudgets.categories };
+      const s = budgetsOf(d, '2027-03', postenOfMonth(d, '2027-03', TODAY)).find((x) => x.category.name === 'Auto');
+      return [s?.used, s?.excluded];
+    };
+    expect([auto(1), auto(1, false), auto(12), auto(12, true)]).toEqual([[14400, 0], [0, 14400], [0, 14400], [14400, 0]]);
+  });
+  it('den Schalter umzulegen ändert frühere Monate nicht', () => {
+    const rule = changeFrom(fix('Miete', 1000), '2027-03', { inBudget: false });
+    expect(['2027-02', '2027-03', '2027-04'].map((m) => occurrence(rule, m)?.inBudget)).toEqual([true, false, false]);
+    expect(isRecord({ ...rule, versions: [{ ...rule.versions[0], inBudget: 'ja' }] })).toBe(false);
   });
   it('Überschrittenes steht vorn', () => {
     expect(states('2027-02').map((s) => s.category.name)).toEqual(['Freizeit', 'Lebensmittel', 'Auto']);
@@ -113,12 +130,13 @@ describe('Budgets zusammenführen', () => {
     expect(added).toBe(0);
     expect(mergeRecords(put, [old]).put).toEqual([]);
   });
-  it('trifft eine Kategorie über Kennung und Namen, entsteht nur ein Datensatz', () => {
+  it('kennt das Backup beide Kategorien, bleiben sie getrennt, mit je eigenem Budget', () => {
     const mine: Category = { ...base('Auto'), updatedAt: 1 };
     const twin: Category = { ...mine, id: uuid(), updatedAt: 3, budgets: [b('2027-02', 100)] };
     const renamed: Category = { ...old, name: 'Wagen' };
     const { put } = mergeRecords([mine], [renamed, twin]);
-    expect(put).toEqual([{ ...renamed, budgets: [b('2027-01', 25000), b('2027-02', 100), b('2027-03', 28000)] }]);
+    expect(put).toEqual([renamed, twin]);
+    expect(mergeRecords(put, [renamed, twin]).put).toEqual([]);
   });
   it('ohne Budgets bleibt alles beim Alten', () => {
     expect(mergeRecords([base('Auto')], [base('Auto')]).put).toEqual([]);

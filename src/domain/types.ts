@@ -59,6 +59,8 @@ export interface RuleTerms {
   dueDay: number;
   /** Ein Monat, in dem die Regel fällig ist. Legt den Takt fest. */
   anchor: MonthStr;
+  /** Zählt zum Monatsbudget der Kategorie. Fehlt, solange niemand gewählt hat, siehe `countsInBudget`. */
+  inBudget?: boolean;
 }
 
 export interface RuleVersion extends RuleTerms {

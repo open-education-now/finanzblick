@@ -43,67 +43,83 @@ function mergeSalary(a: Rule, b: Rule): Rule {
   };
 }
 
-/** Führt ein Backup mit dem Bestand zusammen. Gleiche Einträge entstehen nie doppelt. */
+/**
+ * Führt ein Backup mit dem Bestand zusammen. Gleiche Einträge entstehen nie doppelt.
+ * Die Kennung hat Vorrang vor dem Namen: Was das Backup selbst unterscheidet, bleibt getrennt.
+ */
 export function mergeRecords(local: Rec[], incoming: Rec[]): MergeResult {
   const byId = new Map(local.map((r) => [r.id, r]));
-  const localCategories = new Map(local.flatMap((r) => (r.type === 'category' ? [[norm(r.name), r.id]] : [])));
-  const localRules = local.filter((r): r is Rule => r.type === 'rule' && r.kind === 'fix');
+  const incomingIds = new Set(incoming.map((r) => r.id));
+  const isCategory = (r: Rec): r is Category => r.type === 'category';
+  const isFix = (r: Rec): r is Rule => r.type === 'rule' && r.kind === 'fix';
+  const localRules = local.filter(isFix);
 
-  // Eigene Kategorie gleichen Namens, aber anderer ID: auf die vorhandene umleiten.
+  // Gleicher Name, andere Kennung: auf die eigene Kategorie umleiten. Nur auf solche, die das
+  // Backup nicht kennt, und jede höchstens einmal. Feste Reihenfolge, damit eine Wiederholung gleich ausgeht.
+  const free = local.filter(isCategory).filter((c) => !incomingIds.has(c.id))
+    .sort((a, b) => Number(a.archived) - Number(b.archived) || a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
   const redirect = new Map<string, string>();
   for (const r of incoming) {
-    if (r.type !== 'category' || byId.has(r.id)) continue;
-    const existing = localCategories.get(norm(r.name));
-    if (existing) redirect.set(r.id, existing);
+    if (!isCategory(r) || byId.has(r.id)) continue;
+    const at = free.findIndex((c) => norm(c.name) === norm(r.name));
+    if (at >= 0) redirect.set(r.id, free.splice(at, 1)[0]!.id);
   }
   const mapped = <T extends string | null>(id: T) => (id === null ? id : ((redirect.get(id) ?? id) as T));
+  const taken = new Set(redirect.values());
+  /** Kategorien, die nur eine Seite kennt. */
+  const only = {
+    local: local.filter(isCategory).filter((c) => !incomingIds.has(c.id) && !taken.has(c.id)),
+    incoming: incoming.filter(isCategory).filter((c) => !byId.has(c.id) && !redirect.has(c.id)),
+  };
 
   const result: MergeResult = { put: [], added: 0, updated: 0, similar: [] };
-  /** Kategorien können zweimal getroffen werden, über die Kennung und über den Namen. */
-  const updateCategory = (next: Category) => {
-    if (stable(next) === stable(byId.get(next.id))) return;
-    const again = result.put.findIndex((r) => r.id === next.id);
-    if (again >= 0) result.put[again] = next;
-    else {
-      result.put.push(next);
-      result.updated += 1;
-    }
-    byId.set(next.id, next);
+  const mergeCategory = (mine: Category, raw: Category): Category => {
+    const [older, newer, others] = raw.updatedAt > mine.updatedAt ? [mine, raw, only.local] : [raw, mine, only.incoming];
+    if (redirect.has(raw.id)) return mergeBudgets(mine, older, newer);
+    // Die andere Seite hat umbenannt und den alten Namen neu vergeben: Ihre Namen unterscheiden beide.
+    const renamed = norm(older.name) !== norm(newer.name) && others.some((c) => norm(c.name) === norm(newer.name));
+    if (renamed) result.similar.push(newer.name);
+    return mergeBudgets(renamed ? { ...newer, name: older.name, icon: older.icon, color: older.color } : newer, older, newer);
   };
+
+  // Gleiche Fixkosten nur überspringen, wenn das Backup die eigenen nicht schon selbst enthält.
+  const freeRules = localRules.filter((l) => !incomingIds.has(l.id));
   for (const raw of incoming) {
     if (raw.type === 'settings') continue;
-    if (raw.type === 'category') {
-      const mine = byId.get(redirect.get(raw.id) ?? raw.id);
-      if (mine?.type === 'category') {
-        const [older, newer] = raw.updatedAt > mine.updatedAt ? [mine, raw] : [raw, mine];
-        // Bei gleichem Namen bleibt die eigene Kategorie, nur der Budgetverlauf kommt dazu.
-        updateCategory(mergeBudgets(redirect.has(raw.id) ? mine : newer, older, newer));
-        continue;
-      }
-    }
     let r: Rec = raw;
     if (r.type === 'entry') r = { ...r, categoryId: mapped(r.categoryId) };
     if (r.type === 'rule') {
       r = { ...r, versions: r.versions.map((v) => ({ ...v, categoryId: mapped(v.categoryId) })) };
     }
 
-    const mine = byId.get(r.id);
+    const mine = byId.get(mapped(r.id));
     if (!mine) {
-      if (r.type === 'rule' && r.kind === 'fix') {
+      if (isFix(r)) {
         const rule = r;
-        if (localRules.some((l) => content(l) === content(rule))) continue;
+        const same = freeRules.findIndex((l) => content(l) === content(rule));
+        if (same >= 0) {
+          freeRules.splice(same, 1);
+          continue;
+        }
         if (localRules.some((l) => norm(l.name) === norm(rule.name))) result.similar.push(r.name);
       }
       result.put.push(r);
       result.added += 1;
       continue;
     }
-    if (r.id === SALARY_ID && r.type === 'rule' && mine.type === 'rule') r = mergeSalary(mine, r);
+    if (r.type === 'category' && mine.type === 'category') r = mergeCategory(mine, r);
+    else if (r.id === SALARY_ID && r.type === 'rule' && mine.type === 'rule') r = mergeSalary(mine, r);
     else if (r.updatedAt <= mine.updatedAt) continue;
     if (stable(r) !== stable(mine)) {
       result.put.push(r);
       result.updated += 1;
     }
   }
-  return result;
+
+  // Bleiben zwei verschiedene Kategorien mit gleichem Namen übrig, wird das gemeldet statt geraten.
+  const all = [...new Map([...local, ...result.put].map((r) => [r.id, r])).values()].filter(isCategory);
+  for (const c of result.put.filter(isCategory)) {
+    if (all.some((o) => o.id !== c.id && norm(o.name) === norm(c.name))) result.similar.push(c.name);
+  }
+  return { ...result, similar: [...new Set(result.similar)] };
 }

@@ -1,6 +1,6 @@
-import { postenOfMonth, type Posten } from './posten.ts';
+import type { Posten } from './posten.ts';
 import { sum } from './money.ts';
-import type { AppData, BudgetFrom, Category, Cent, DateStr, MonthStr } from './types.ts';
+import type { AppData, BudgetFrom, Category, Cent, MonthStr } from './types.ts';
 
 /** Budget eines Monats, `null` ohne Budget. Vor dem ersten Eintrag gibt es keins. */
 export function budgetFor(category: Category, month: MonthStr): Cent | null {
@@ -34,16 +34,20 @@ export interface BudgetState {
   fixed: Cent;
   /** Fixkosten, die in diesem Monat noch nicht fällig waren. */
   open: Cent;
+  /** Fixkosten, die laut Schalter nicht zum Budget zählen. In `used` sind sie nicht enthalten. */
+  excluded: Cent;
 }
 
-/** Alle Ausgaben der Kategorie zählen, auch noch offene Fixkosten. So passt die Zahl zum Kreisdiagramm. */
+/** Alle Ausgaben der Kategorie zählen, auch noch offene Fixkosten, außer der Schalter an den Fixkosten ist aus. */
 export function budgetState(category: Category, budget: Cent, monthPosten: Posten[]): BudgetState {
-  const mine = monthPosten.filter((p) => p.kind === 'ausgabe' && p.categoryId === category.id);
+  const all = monthPosten.filter((p) => p.kind === 'ausgabe' && p.categoryId === category.id);
+  const mine = all.filter((p) => !p.offBudget);
   const total = (list: Posten[]) => sum(list.map((p) => p.amount));
   const used = total(mine);
   return {
     category, budget, used, rest: budget - used,
     fixed: total(mine.filter((p) => p.fix)), open: total(mine.filter((p) => p.status === 'offen')),
+    excluded: total(all) - used,
   };
 }
 
@@ -56,7 +60,3 @@ export function budgetsOf(data: AppData, month: MonthStr, monthPosten: Posten[])
     })
     .sort((a, b) => b.used / b.budget - a.used / a.budget || a.category.order - b.category.order);
 }
-
-/** Ausgaben einer Kategorie in einem Monat. */
-export const spentIn = (data: AppData, categoryId: string, month: MonthStr, today: DateStr): Cent =>
-  sum(postenOfMonth(data, month, today).filter((p) => p.kind === 'ausgabe' && p.categoryId === categoryId).map((p) => p.amount));
