@@ -17,6 +17,7 @@ import { Income } from './views/Income.tsx';
 import { Lock } from './views/Lock.tsx';
 import { Overview } from './views/Overview.tsx';
 import { Reports } from './views/Reports.tsx';
+import { Savings } from './views/Savings.tsx';
 import { Settings } from './views/Settings.tsx';
 import { SetupData, SetupVault } from './views/Setup.tsx';
 import { Tour } from './views/Tour.tsx';
@@ -124,7 +125,7 @@ function Unlocked({ store, data: stored, damaged }: { store: Store; data: AppDat
     return <AppContext.Provider value={context}><SetupData /></AppContext.Provider>;
   }
 
-  const tab = TABS.some(([key]) => key === page) ? page : page === 'einstellungen' ? page : 'uebersicht';
+  const tab = TABS.some(([key]) => key === page) || page === 'einstellungen' || page === 'sparen' ? page : 'uebersicht';
 
   return (
     <AppContext.Provider value={context}>
@@ -135,6 +136,7 @@ function Unlocked({ store, data: stored, damaged }: { store: Store; data: AppDat
           {tab === 'einnahmen' && <Income tab={rest[0] === 'sonstiges' ? 'sonstiges' : 'gehalt'} />}
           {tab === 'fixkosten' && <FixedCosts />}
           {tab === 'berichte' && <Reports route={rest} />}
+          {tab === 'sparen' && <Savings potId={rest[0]} />}
           {tab === 'einstellungen' && <Settings page={rest[0]} />}
           <div className="inhalt meldungen">
             <UpdateBanner />
@@ -146,7 +148,7 @@ function Unlocked({ store, data: stored, damaged }: { store: Store; data: AppDat
             )}
           </div>
         </div>
-        {tab !== 'einstellungen' && (
+        {tab !== 'einstellungen' && tab !== 'sparen' && (
           <button type="button" className="plus" aria-label="Neuer Eintrag"
             onClick={() => setTarget({ mode: 'neu', kind: tab === 'einnahmen' ? 'einnahme' : 'ausgabe', fix: tab === 'fixkosten' })}>
             <Plus size={28} aria-hidden="true" />
@@ -154,7 +156,7 @@ function Unlocked({ store, data: stored, damaged }: { store: Store; data: AppDat
         )}
         <nav className="leiste" aria-label="Hauptbereiche">
           {TABS.map(([key, label, Icon]) => (
-            <a key={key} href={`#/${key}`} aria-current={tab === key ? 'page' : undefined}
+            <a key={key} href={`#/${key}`} aria-current={tab === key || (tab === 'sparen' && key === 'uebersicht') ? 'page' : undefined}
               aria-label={key === 'berichte' ? 'Berichte, Zusammenfassungen' : undefined}>
               <Icon size={23} aria-hidden="true" /><span>{label}</span>
             </a>

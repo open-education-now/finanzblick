@@ -8,11 +8,15 @@ import type { AppData, Cent, Category, DateStr, Kind, MonthStr } from './types.t
 /** `offen`: im laufenden Monat noch nicht fällig. `geplant`: künftiger Monat. */
 export type Status = 'gebucht' | 'offen' | 'geplant';
 
+/** Sparen ist weder Ausgabe noch Einnahme: Das Geld gehört einem weiterhin. */
+export type PostenKind = Kind | 'sparen';
+
 /** Eine Zeile jeder Auswertung, egal ob erfasst oder aus einer Regel berechnet. */
 export interface Posten {
   key: string;
-  kind: Kind;
+  kind: PostenKind;
   fix: boolean;
+  /** Nur beim Sparen kann er negativ sein: Entnahme. */
   amount: Cent;
   date: DateStr;
   categoryId: string | null;
@@ -25,6 +29,7 @@ export interface Posten {
   ruleMonth?: MonthStr;
   /** Fixkosten, die nicht zum Monatsbudget zählen. */
   offBudget?: boolean;
+  potId?: string;
 }
 
 /** Tag, an dem ein Monat in den Auswertungen beginnt. */
@@ -39,7 +44,8 @@ export function postenBetween(data: AppData, from: DateStr, to: DateStr, today: 
   for (const e of data.entries) {
     if (e.date < from || e.date > to) continue;
     result.push({
-      key: e.id, kind: e.kind, fix: false, amount: e.amount, date: e.date,
+      key: e.id, kind: e.potId ? 'sparen' : e.kind, fix: false, potId: e.potId,
+      amount: e.potId && e.kind === 'einnahme' ? -e.amount : e.amount, date: e.date,
       categoryId: e.categoryId, title: e.note, createdAt: e.createdAt, entryId: e.id,
       status: periodOf(e.date, start) > thisMonth ? 'geplant' : 'gebucht',
     });
@@ -50,7 +56,7 @@ export function postenBetween(data: AppData, from: DateStr, to: DateStr, today: 
       const occ = occurrence(rule, m);
       if (!occ || occ.date < from || occ.date > to) continue;
       result.push({
-        key: `${rule.id}:${m}`, kind: rule.kind === 'gehalt' ? 'einnahme' : 'ausgabe', fix: true,
+        key: `${rule.id}:${m}`, kind: rule.potId ? 'sparen' : rule.kind === 'gehalt' ? 'einnahme' : 'ausgabe', fix: true, potId: rule.potId,
         amount: occ.amount, date: occ.date, categoryId: occ.categoryId, title: rule.name,
         createdAt: rule.createdAt, ruleId: rule.id, ruleMonth: m, offBudget: !occ.inBudget,
         status: periodOf(occ.date, start) > thisMonth ? 'geplant' : occ.date > today ? 'offen' : 'gebucht',
@@ -68,7 +74,9 @@ export interface Figures {
   fixed: Cent;
   variable: Cent;
   expenses: Cent;
-  /** Einnahmen − Fixkosten − variable Ausgaben, darf negativ sein. */
+  /** Raten und Einzahlungen − Entnahmen. Negativ, wenn mehr entnommen wurde. */
+  saved: Cent;
+  /** Einnahmen − Fixkosten − variable Ausgaben − Gespartes, darf negativ sein. */
   left: Cent;
 }
 
@@ -76,7 +84,8 @@ export function figures(posten: Posten[]): Figures {
   const income = sum(posten.filter((p) => p.kind === 'einnahme').map((p) => p.amount));
   const fixed = sum(posten.filter((p) => p.kind === 'ausgabe' && p.fix).map((p) => p.amount));
   const variable = sum(posten.filter((p) => p.kind === 'ausgabe' && !p.fix).map((p) => p.amount));
-  return { income, fixed, variable, expenses: fixed + variable, left: income - fixed - variable };
+  const saved = sum(posten.filter((p) => p.kind === 'sparen').map((p) => p.amount));
+  return { income, fixed, variable, expenses: fixed + variable, saved, left: income - fixed - variable - saved };
 }
 
 export interface Filter {
@@ -90,12 +99,12 @@ export const NO_FILTER: Filter = { categories: [], art: 'alle', kind: 'alle' };
 export const isFiltered = (f: Filter): boolean =>
   f.categories.length > 0 || f.art !== 'alle' || f.kind !== 'alle';
 
-/** Alle Bedingungen gelten gleichzeitig. Einnahmen haben keine Kategorie. */
+/** Alle Bedingungen gelten gleichzeitig. Einnahmen und Sparen haben keine Kategorie, Sparen ist weder fix noch variabel. */
 export function applyFilter(posten: Posten[], f: Filter): Posten[] {
   return posten.filter(
     (p) =>
       (f.categories.length === 0 || (p.categoryId !== null && f.categories.includes(p.categoryId))) &&
-      (f.art === 'alle' || p.fix === (f.art === 'fix')) &&
+      (f.art === 'alle' || (p.kind !== 'sparen' && p.fix === (f.art === 'fix'))) &&
       (f.kind === 'alle' || p.kind === f.kind),
   );
 }

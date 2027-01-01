@@ -62,7 +62,7 @@ export function mergeRecords(local: Rec[], incoming: Rec[]): MergeResult {
   const byId = new Map(local.map((r) => [r.id, r]));
   const incomingIds = new Set(incoming.map((r) => r.id));
   const isCategory = (r: Rec): r is Category => r.type === 'category';
-  const isFix = (r: Rec): r is Rule => r.type === 'rule' && r.kind === 'fix';
+  const isFix = (r: Rec): r is Rule => r.type === 'rule' && r.kind === 'fix' && r.potId === undefined;
   const localRules = local.filter(isFix);
 
   // Gleicher Name, andere Kennung: auf die eigene Kategorie umleiten. Nur auf solche, die das
@@ -124,6 +124,10 @@ export function mergeRecords(local: Rec[], incoming: Rec[]): MergeResult {
           continue;
         }
         if (localRules.some((l) => norm(l.name) === norm(rule.name))) result.similar.push(r.name);
+      }
+      if (r.type === 'pot') {
+        const { name } = r;
+        if (local.some((l) => l.type === 'pot' && norm(l.name) === norm(name))) result.similar.push(name);
       }
       result.put.push(r);
       result.added += 1;

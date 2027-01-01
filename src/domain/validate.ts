@@ -13,6 +13,7 @@ const isCount = (v: unknown) => Number.isSafeInteger(v) && (v as number) >= 0;
 const isMonthStart = (v: unknown) => isCount(v) && (v as number) >= 1 && (v as number) <= MAX_MONTH_START;
 const isId = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/.test(v);
 const oneOf = (v: unknown, ...options: unknown[]) => options.includes(v);
+const isPotId = (v: unknown) => v === undefined || isId(v);
 const isRef = (v: unknown) => v === null || isId(v);
 
 function isVersion(v: unknown): boolean {
@@ -55,7 +56,13 @@ export function isRecord(r: unknown): r is Rec {
     case 'entry':
       return (
         oneOf(r.kind, 'ausgabe', 'einnahme') && isAmount(r.amount) && isDate(r.date) &&
-        isRef(r.categoryId) && isStr(r.note)
+        isRef(r.categoryId) && isStr(r.note) && isPotId(r.potId)
+      );
+    case 'pot':
+      return (
+        isStr(r.name, 120) && isStr(r.color, 20) && isStr(r.icon, 30) && typeof r.closed === 'boolean' &&
+        (r.goal === null || (isAmount(r.goal) && r.goal !== 0)) && (r.until === null || isDate(r.until)) &&
+        Number.isSafeInteger(r.opening) && Math.abs(r.opening as number) < 1e12
       );
     case 'rule': {
       if (!Array.isArray(r.versions) || r.versions.length === 0 || !r.versions.every(isVersion)) return false;
@@ -65,6 +72,7 @@ export function isRecord(r: unknown): r is Rec {
         (r.end === null || isDate(r.end)) &&
         froms.every((f, i) => i === 0 || f > (froms[i - 1] ?? '')) &&
         (r.monthStart === undefined || isMonthStart(r.monthStart)) &&
+        isPotId(r.potId) && (r.potId === undefined || r.kind === 'fix') &&
         isObj(r.overrides) && Object.entries(r.overrides).every(isOverride)
       );
     }

@@ -1,7 +1,7 @@
 import { STORAGE_PREFIX } from '../config.ts';
 import { defaultCategories, defaultSettings } from '../domain/defaults.ts';
 import { mergeRecords, type MergeResult } from '../domain/merge.ts';
-import type { AppData, Category, Entry, Rec, Rule, Settings } from '../domain/types.ts';
+import type { AppData, Category, Entry, Pot, Rec, Rule, Settings } from '../domain/types.ts';
 import { isRecord } from '../domain/validate.ts';
 import type { BackupContent } from './backup.ts';
 import { openJson, sealJson } from './crypto.ts';
@@ -111,12 +111,12 @@ export class Store {
     const current = ((await this.db.meta.get('dataVersion'))?.value as number | undefined) ?? 1;
     if (current > target) throw new Error('Die Daten stammen aus einer neueren App-Version.');
     if (current === target) return;
-    const { records, damaged } = await openAll(key, await this.db.records.toArray());
-    if (damaged > 0) throw new Error('Umwandlung abgebrochen: Ein Datensatz ist nicht lesbar.');
+    // Unlesbares bleibt unverändert liegen und wird danach gemeldet. Es darf niemanden aussperren.
+    const { records, opened } = await openAll(key, await this.db.records.toArray());
     const stored = await sealAll(key, migrate(records, current, target, steps) as Rec[]);
     await this.db.transaction('rw', this.db.meta, this.db.records, this.db.snapshots, async () => {
       await addSnapshot(this.db, 'update');
-      await this.db.records.clear();
+      await this.db.records.bulkDelete(opened);
       await this.db.records.bulkPut(stored);
       await this.db.meta.put({ key: 'dataVersion', value: target });
     });
@@ -145,6 +145,7 @@ export class Store {
         categories: all.filter((r): r is Category => r.type === 'category').sort((a, b) => a.order - b.order),
         entries: all.filter((r): r is Entry => r.type === 'entry'),
         rules: all.filter((r): r is Rule => r.type === 'rule').sort((a, b) => a.createdAt - b.createdAt),
+        pots: all.filter((r): r is Pot => r.type === 'pot').sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1)),
         settings: all.find((r): r is Settings => r.type === 'settings') ?? defaultSettings(0),
       },
     });
@@ -263,8 +264,9 @@ function sealAll(key: CryptoKey, records: Rec[]): Promise<StoredRecord[]> {
   return Promise.all(records.map(async (r) => ({ id: r.id, ...(await sealJson(key, r, r.id)) })));
 }
 
-async function openAll(key: CryptoKey, stored: StoredRecord[]): Promise<{ records: unknown[]; damaged: number }> {
+async function openAll(key: CryptoKey, stored: StoredRecord[]): Promise<{ records: unknown[]; opened: string[]; damaged: number }> {
   const results = await Promise.allSettled(stored.map((s) => openJson(key, s, s.id)));
   const records = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
-  return { records, damaged: results.length - records.length };
+  const opened = stored.filter((_, i) => results[i]?.status === 'fulfilled').map((s) => s.id);
+  return { records, opened, damaged: results.length - records.length };
 }

@@ -1,5 +1,5 @@
 import { CATALOG, createCategories, defaultSettings, SALARY_ID } from '../src/domain/defaults.ts';
-import type { AppData, Entry, Interval, Rule } from '../src/domain/types.ts';
+import type { AppData, Entry, Interval, Pot, Rule } from '../src/domain/types.ts';
 
 let counter = 0;
 export const uuid = () => `10000000-0000-4000-8000-${String(++counter).padStart(12, '0')}`;
@@ -35,6 +35,7 @@ export function buy(amount: number, date: string, category = 'Lebensmittel', not
   return { type: 'entry', kind: 'ausgabe', id: uuid(), amount, date, categoryId: cat(category), note, createdAt: 1, updatedAt: 1 };
 }
 
-export const data = (rules: Rule[], entries: Entry[] = []): AppData => ({
+export const data = (rules: Rule[], entries: Entry[] = [], pots: Pot[] = []): AppData => ({
+  pots,
   categories, entries, rules, settings: defaultSettings(1),
 });

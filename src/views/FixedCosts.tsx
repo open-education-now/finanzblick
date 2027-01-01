@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import { formatDay, formatMonth, yearOf, formatDate } from '../domain/dates.ts';
 import { formatEuro } from '../domain/money.ts';
 import { figures, postenOfMonth } from '../domain/posten.ts';
@@ -10,7 +11,8 @@ import { Empty, Head, HeadValue, MonthPicker, Section } from '../ui/parts.tsx';
 export function FixedCosts() {
   const { data, today, monthStart, thisMonth, month, edit } = useApp();
   const cal = (r: Rule) => dueMonth(r, month, monthStart);
-  const rules = data.rules.filter((r) => r.kind === 'fix');
+  const rules = data.rules.filter((r) => r.kind === 'fix' && r.potId === undefined);
+  const saved = postenOfMonth(data, month, today).filter((p) => p.kind === 'sparen' && p.fix).reduce((s, p) => s + p.amount, 0);
   const isDue = (r: Rule) => dueDate(r, cal(r)) !== null && periodOfDue(r, cal(r), monthStart) === month;
   const due = rules.filter((r) => !hasEnded(r, month, monthStart) && isDue(r));
   const other = rules.filter((r) => !hasEnded(r, month, monthStart) && !isDue(r));
@@ -72,6 +74,17 @@ export function FixedCosts() {
             <summary>Beendet ({ended.length})</summary>
             <ul className="liste">{ended.map(row)}</ul>
           </details>
+        )}
+        {saved > 0 && (
+          <a className="block zeile sparen-link" href="#/sparen">
+            <CategoryIcon icon="piggy" color="gruen" />
+            <span className="zeile-text">
+              <span className="zeile-titel">Sparraten</span>
+              <span className="zeile-sub">Zählen nicht zu den Fixkosten</span>
+            </span>
+            <span className="betrag">{formatEuro(saved)}</span>
+            <ChevronRight size={20} aria-hidden="true" className="blass" />
+          </a>
         )}
       </main>
     </>

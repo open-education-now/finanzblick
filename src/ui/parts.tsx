@@ -168,13 +168,16 @@ const STATUS_TEXT = { offen: 'noch offen', geplant: 'geplant', gebucht: '' } as 
 export function PostenRow({ p, showDate, onOpen }: { p: Posten; showDate?: boolean; onOpen?: () => void }) {
   const { data, editPosten } = useApp();
   const income = p.kind === 'einnahme';
-  const category = data.categories.find((c) => c.id === p.categoryId);
-  const kindName = income ? (p.fix ? 'Gehalt' : 'Einnahme') : (category?.name ?? 'Ohne Kategorie');
-  const title = p.title || kindName;
+  const pot = p.kind === 'sparen' ? data.pots.find((x) => x.id === p.potId) : undefined;
+  const category = pot ?? data.categories.find((c) => c.id === p.categoryId);
+  const savingName = p.fix ? 'Sparrate' : p.amount < 0 ? 'Entnahme' : 'Einzahlung';
+  const kindName = p.kind === 'sparen' ? savingName : income ? (p.fix ? 'Gehalt' : 'Einnahme') : (category?.name ?? 'Ohne Kategorie');
+  const title = p.title || pot?.name || kindName;
   const details = [
     title !== kindName ? kindName : '',
+    pot && title !== pot.name ? pot.name : '',
     showDate ? formatDay(p.date) : '',
-    p.fix && !income ? 'fix' : '',
+    p.fix && p.kind === 'ausgabe' ? 'fix' : '',
     STATUS_TEXT[p.status],
   ].filter(Boolean).join(' · ');
   return (
@@ -186,7 +189,7 @@ export function PostenRow({ p, showDate, onOpen }: { p: Posten; showDate?: boole
           {details && <span className="zeile-sub">{details}</span>}
         </span>
         <span className={p.status === 'gebucht' ? 'betrag' : 'betrag blass'}>
-          {income ? '+' : ''}{formatEuro(p.amount)}
+          {income || p.amount < 0 ? '+' : ''}{formatEuro(Math.abs(p.amount))}
         </span>
       </button>
     </li>

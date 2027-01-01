@@ -4,6 +4,7 @@ import { budgetFor, budgetsOf } from '../domain/budget.ts';
 import { formatDate, today as localDate } from '../domain/dates.ts';
 import { figures, postenOfMonth, slicesOf } from '../domain/posten.ts';
 import type { AppData } from '../domain/types.ts';
+import { SavingsLink } from './Savings.tsx';
 import { useApp } from '../state/app.ts';
 import { BudgetBlock, BudgetBox, BudgetEditor, BudgetList } from '../ui/Budget.tsx';
 import { Donut } from '../ui/Donut.tsx';
@@ -41,7 +42,7 @@ export function Overview() {
   const chosen = sheet && sheet.kind !== 'liste' ? data.categories.find((c) => c.id === sheet.id) : undefined;
   const planned = month > thisMonth;
   const recent = posten.filter((p) => !p.fix).slice(0, 5);
-  const open = posten.filter((p) => p.fix && p.kind === 'ausgabe' && p.status !== 'gebucht').reverse();
+  const open = posten.filter((p) => p.fix && p.kind !== 'einnahme' && p.status !== 'gebucht').reverse();
   const openSum = open.reduce((s, p) => s + p.amount, 0);
 
   return (
@@ -49,10 +50,11 @@ export function Overview() {
       <Head title="Übersicht">
         <MonthPicker />
         <HeadValue label="Noch übrig" cents={f.left} planned={planned} />
-        <dl className="kennzahlen">
+        <dl className={data.pots.length > 0 ? 'kennzahlen vier' : 'kennzahlen'}>
           <div><dt>Einnahmen</dt><dd><Amount cents={f.income} /></dd></div>
           <div><dt>Fixkosten</dt><dd><Amount cents={f.fixed} /></dd></div>
           <div><dt>Variabel</dt><dd><Amount cents={f.variable} /></dd></div>
+          {data.pots.length > 0 && <div><dt>{f.saved < 0 ? 'Aus Erspartem' : 'Gespart'}</dt><dd><Amount cents={Math.abs(f.saved)} /></dd></div>}
         </dl>
       </Head>
       <main className="inhalt zweispaltig">
@@ -74,6 +76,7 @@ export function Overview() {
               </button>
             )}
           </section>
+          <SavingsLink />
         </div>
         <div>
           {backupDue(data) && (
@@ -83,7 +86,7 @@ export function Overview() {
             </a>
           )}
           {open.length > 0 && (
-            <Section title={planned ? 'Geplante Fixkosten' : 'Noch fällig'} action={<Amount cents={openSum} className="blass" />}>
+            <Section title={planned ? (open.some((p) => p.kind === 'sparen') ? 'Geplante Zahlungen' : 'Geplante Fixkosten') : 'Noch fällig'} action={<Amount cents={openSum} className="blass" />}>
               <PostenList posten={open} showDate />
             </Section>
           )}

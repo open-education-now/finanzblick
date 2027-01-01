@@ -44,7 +44,21 @@ export interface Category extends Base {
   budgets?: BudgetFrom[];
 }
 
-/** Einmalige Ausgabe oder einmalige Einnahme. */
+/** Spartopf. Raten sind Regeln, Einzahlungen und Entnahmen sind Einträge, beide mit `potId`. */
+export interface Pot extends Base {
+  type: 'pot';
+  name: string;
+  color: string;
+  icon: string;
+  goal: Cent | null;
+  /** Zieldatum. Ohne Ziel bedeutungslos. */
+  until: DateStr | null;
+  /** Schon Gespartes und spätere Berichtigungen. Zählt nur zum Stand, nie zu „Noch übrig“. Darf negativ sein. */
+  opening: Cent;
+  closed: boolean;
+}
+
+/** Einmalige Ausgabe oder einmalige Einnahme. Mit `potId`: Einzahlung (`ausgabe`) oder Entnahme (`einnahme`). */
 export interface Entry extends Base {
   type: 'entry';
   kind: Kind;
@@ -53,6 +67,7 @@ export interface Entry extends Base {
   /** Bei Einnahmen `null`. */
   categoryId: string | null;
   note: string;
+  potId?: string;
 }
 
 /** Konditionen einer Regel, gültig ab einem Monat bis zur nächsten Fassung. */
@@ -91,6 +106,8 @@ export interface Rule extends Base {
   overrides: Record<MonthStr, RuleOverride>;
   /** Monatsbeginn, unter dem die Regel zuletzt geändert wurde. Fehlt: am 1. Umgerechnet wird erst beim Anzeigen, siehe `fitRule`. */
   monthStart?: number;
+  /** Sparrate für diesen Topf. Dann keine Fixkosten. */
+  potId?: string;
 }
 
 export interface Settings extends Base {
@@ -112,11 +129,12 @@ export interface Settings extends Base {
   tour?: boolean;
 }
 
-export type Rec = Category | Entry | Rule | Settings;
+export type Rec = Category | Entry | Rule | Pot | Settings;
 
 export interface AppData {
   categories: Category[];
   entries: Entry[];
   rules: Rule[];
+  pots: Pot[];
   settings: Settings;
 }

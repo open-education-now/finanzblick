@@ -17,6 +17,7 @@ import { isTouch } from '../state/device.ts';
 import { BudgetHint } from './Budget.tsx';
 import { CategoryIcon } from './icons.tsx';
 import { Keypad, useReplace } from './Keypad.tsx';
+import { withdrawable } from '../domain/savings.ts';
 import { Amount, Field, Segmented } from './parts.tsx';
 import { Confirm, Sheet } from './Sheet.tsx';
 
@@ -37,6 +38,8 @@ interface Draft {
   end: string;
   dueDay: number;
   anchor: MonthStr;
+  /** Gehört zu einem Spartopf: Einzahlung, Entnahme oder Rate. */
+  potId?: string;
   /** `null`: nicht selbst gewählt, dann entscheidet der Rhythmus. */
   inBudget: boolean | null;
 }
@@ -66,19 +69,19 @@ function initialDraft(target: Target, month: MonthStr, monthStart: number, today
   };
   if (target.mode === 'neu') {
     return pendingDraft ?? {
-      ...base, kind: target.kind, fix: target.fix ?? false, fixTouched: target.fix ?? false, date: target.date ?? today,
+      ...base, kind: target.kind, potId: target.potId, fix: target.fix ?? false, fixTouched: target.fix ?? false, date: target.date ?? today,
     };
   }
   if (target.mode === 'entry') {
     const e = target.entry;
     return {
-      ...base, kind: e.kind, fixTouched: true, amount: amountText(e.amount), categoryId: e.categoryId, date: e.date,
+      ...base, kind: e.kind, potId: e.potId, fixTouched: true, amount: amountText(e.amount), categoryId: e.categoryId, date: e.date,
       note: e.note, start: firstDay(monthOf(e.date)), anchor: monthOf(e.date), dueDay: Number(e.date.slice(8)),
     };
   }
   const v = versionFor(target.rule, month);
   return {
-    ...base, fix: true, fixTouched: true, intervalTouched: true, amount: amountText(occurrence(target.rule, month)?.amount ?? v.amount),
+    ...base, potId: target.rule.potId, fix: true, fixTouched: true, intervalTouched: true, amount: amountText(occurrence(target.rule, month)?.amount ?? v.amount),
     categoryId: v.categoryId, date: occurrence(target.rule, month)?.date ?? today, note: target.rule.name,
     interval: v.interval, start: target.rule.start, end: target.rule.end ?? '', dueDay: v.dueDay,
     anchor: anchorOptions(month, v.interval).find((m) => (monthIndex(m) - monthIndex(v.anchor)) % v.interval === 0) ?? v.anchor,
@@ -139,7 +142,12 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
   const income = draft.kind === 'einnahme';
   const isFix = draft.fix && !income;
   const category = data.categories.find((c) => c.id === draft.categoryId);
-  const name = draft.note.trim() || category?.name || 'Fixkosten';
+  const { potId } = draft;
+  const pot = potId === undefined ? undefined : data.pots.find((p) => p.id === potId);
+  const saving = potId !== undefined;
+  const fixName = saving ? 'Sparrate' : 'Fixkosten';
+  const entryName = saving ? (income ? 'Entnahme' : 'Einzahlung') : income ? 'Einnahme' : 'Ausgabe';
+  const name = draft.note.trim() || pot?.name || category?.name || fixName;
 
   // Bei seltenerem Rhythmus: Monate, in denen die Regel fällig sein kann.
   const firstDue = (start: string) => (dateInMonth(monthOf(start), draft.dueDay) < start ? addMonths(monthOf(start), 1) : monthOf(start));
@@ -153,7 +161,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
     const from = firstDue(draft.start);
     return {
       type: 'rule', kind: 'fix', id: newId(), name, start: draft.start, end: draft.end || null, overrides: {},
-      createdAt: Date.now(), updatedAt: Date.now(),
+      createdAt: Date.now(), updatedAt: Date.now(), ...(saving && { potId }),
       versions: [{ from, amount, interval: draft.interval, dueDay: draft.dueDay, anchor, categoryId: draft.categoryId, ...(draft.inBudget !== null && { inBudget: draft.inBudget }) }],
     };
   };
@@ -170,9 +178,16 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
     const problems: typeof errors = {};
     if (amount === null) problems.amount = draft.amount.trim() ? 'Diesen Betrag verstehe ich nicht. Beispiel: 12,50' : 'Bitte gib einen Betrag ein.';
     else if (amount === 0) problems.amount = 'Der Betrag muss größer als 0 sein.';
-    if (!income && !draft.categoryId) problems.category = 'Bitte wähle eine Kategorie.';
+    if (!income && !saving && !draft.categoryId) problems.category = 'Bitte wähle eine Kategorie.';
     if (!isDate(isFix ? draft.start : draft.date)) problems.date = 'Bitte wähle ein Datum.';
     if (isFix && draft.end && (!isDate(draft.end) || draft.end < draft.start)) problems.end = 'Das Ende liegt vor dem Beginn.';
+    if (pot && income && amount && !problems.date) {
+      const most = withdrawable(data, pot, draft.date, today, entry?.id);
+      if (draft.date > today) problems.date = 'Eine Entnahme geht höchstens bis heute.';
+      else if (amount > most) {
+        problems.amount = draft.date < today ? `Seit diesem Tag waren höchstens ${formatEuro(most)} frei.` : `Im Topf sind nur ${formatEuro(most)}.`;
+      }
+    }
     setErrors(problems);
     if (Object.keys(problems).length > 0 || amount === null) {
       if (problems.amount) amountRef.current?.focus();
@@ -183,12 +198,12 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
     if (isFix) {
       return void store(
         { put: [buildRule(amount)], del: entry ? [entry.id] : [] },
-        entry ? 'In Fixkosten umgewandelt' : 'Fixkosten gespeichert',
+        entry ? 'In Fixkosten umgewandelt' : `${fixName} gespeichert`,
       );
     }
     const saved: Entry = {
       type: 'entry', id: entry?.id ?? newId(), kind: draft.kind, amount, date: draft.date,
-      categoryId: income ? null : draft.categoryId, note: draft.note.trim(),
+      categoryId: income || saving ? null : draft.categoryId, note: draft.note.trim(), ...(saving && { potId }),
       createdAt: entry?.createdAt ?? Date.now(), updatedAt: Date.now(),
     };
     if (rule) {
@@ -197,8 +212,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
       const note = saved.note === category?.name ? '' : saved.note;
       return void store({ put: [{ ...saved, note }, ...(ended ? [ended] : [])], del: ended ? [] : [rule.id] }, 'In einmalige Ausgabe umgewandelt');
     }
-    const what = income ? 'Einnahme' : 'Ausgabe';
-    void store({ put: [saved] }, entry ? `${what} geändert` : `${what} gespeichert: ${formatEuro(amount)}`);
+    void store({ put: [saved] }, entry ? `${entryName} geändert` : `${entryName} gespeichert: ${formatEuro(amount)}`);
   };
 
   /** Name und Laufzeit, die für die ganze Regel gelten. */
@@ -216,7 +230,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
       patch.anchor = anchor;
     }
     if (draft.inBudget !== null && draft.inBudget !== old.inBudget) patch.inBudget = draft.inBudget;
-    if (Object.keys(patch).length === 0) void store({ put: [withFrame(r)] }, 'Fixkosten geändert');
+    if (Object.keys(patch).length === 0) void store({ put: [withFrame(r)] }, `${fixName} geändert`);
     else setAskScope(patch);
   };
 
@@ -258,7 +272,9 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
     );
   }
 
-  const title = target.mode === 'neu' ? 'Neuer Eintrag' : isFix ? 'Fixkosten bearbeiten' : income ? 'Einnahme bearbeiten' : 'Ausgabe bearbeiten';
+  const title = target.mode === 'neu'
+    ? (saving ? (isFix ? 'Neue Sparrate' : entryName) : 'Neuer Eintrag')
+    : `${isFix ? fixName : entryName} bearbeiten`;
   const parsed = parseAmount(draft.amount);
   // Nur bei einmaligen Ausgaben. Die bearbeitete Buchung selbst zählt nicht doppelt.
   const budgetMonth = !income && !isFix && !rule && isDate(draft.date) ? periodOf(draft.date, monthStart) : null;
@@ -294,7 +310,8 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
           submit();
         }}
       >
-        {target.mode === 'neu' && (
+        {saving && <p className="feld-hinweis mittig">Spartopf „{pot?.name ?? 'Gelöscht'}“</p>}
+        {target.mode === 'neu' && !saving && (
           <Segmented label="Art" value={draft.kind} onChange={(kind) => update({ kind })}
             options={[['ausgabe', 'Ausgabe'], ['einnahme', 'Einnahme']]} />
         )}
@@ -310,7 +327,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
         </div>
         {errors.amount && <p id="betrag-fehler" className="fehler mittig" role="alert">{errors.amount}</p>}
 
-        {!income && (
+        {!income && !saving && (
           <fieldset className="kategorien">
             <legend className="nur-vorlesen">Kategorie</legend>
             {errors.category && <p className="fehler" role="alert">{errors.category}</p>}
@@ -326,7 +343,7 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
           </fieldset>
         )}
 
-        {!income && (
+        {!income && !saving && (
           <Segmented label="Einmalig oder Fixkosten" value={isFix ? 'fix' : 'einmalig'}
             onChange={(v) => update({ fix: v === 'fix', fixTouched: true })}
             options={[['einmalig', 'Einmalig'], ['fix', 'Fixkosten']]} />
@@ -340,16 +357,23 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
             <Field label="Datum" error={errors.date}>
               {(id) => <input id={id} type="date" value={draft.date} onChange={(e) => update({ date: e.target.value })} />}
             </Field>
-            <Field label={income ? 'Bezeichnung (optional)' : 'Notiz (optional)'}>
+            <Field label={income && !saving ? 'Bezeichnung (optional)' : 'Notiz (optional)'}>
               {(id) => <input id={id} type="text" maxLength={120} value={draft.note} onChange={(e) => update({ note: e.target.value })} />}
             </Field>
           </div>
+        )}
+        {saving && !isFix && (
+          <p className="feld-hinweis">
+            {income
+              ? 'Erhöht „Noch übrig“. Hast du damit etwas bezahlt, trage die Ausgabe zusätzlich ein.'
+              : 'Erhöht den Stand des Topfs und verringert „Noch übrig“.'}
+          </p>
         )}
 
         {isFix && (
           <>
             <Field label="Bezeichnung">
-              {(id) => <input id={id} type="text" maxLength={120} placeholder={category?.name ?? 'z. B. Handyvertrag'} value={draft.note} onChange={(e) => update({ note: e.target.value })} />}
+              {(id) => <input id={id} type="text" maxLength={120} placeholder={pot?.name ?? category?.name ?? 'z. B. Handyvertrag'} value={draft.note} onChange={(e) => update({ note: e.target.value })} />}
             </Field>
             <div className="feld-paar">
               <Field label="Rhythmus">
@@ -386,12 +410,12 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
                 {(id) => <input id={id} type="date" value={draft.end} onChange={(e) => update({ end: e.target.value })} />}
               </Field>
             </div>
-            <label className="haken">
+            {!saving && <label className="haken">
               <input type="checkbox" checked={inBudget} aria-describedby="im-budget" onChange={(e) => update({ inBudget: e.target.checked })} /> Ins Monatsbudget einrechnen
-            </label>
-            <p id="im-budget" className="feld-hinweis">
+            </label>}
+            {!saving && <p id="im-budget" className="feld-hinweis">
               {inBudget ? 'Zählt mit, falls die Kategorie ein Budget hat.' : 'Belastet das Budget der Kategorie nicht. „Noch übrig“ sinkt trotzdem.'}
-            </p>
+            </p>}
             {!rule && preview && <p className="feld-hinweis">Nächste Fälligkeit: {formatDate(preview)}</p>}
           </>
         )}
@@ -402,22 +426,22 @@ export function Editor({ target, onClose }: { target: Target; onClose: () => voi
       )}
       {entry && (
         <button type="button" className="knopf leise gefahr-text breit" disabled={busy}
-          onClick={() => void store({ del: [entry.id] }, income ? 'Einnahme gelöscht' : 'Ausgabe gelöscht')}>
-          {income ? 'Einnahme löschen' : 'Ausgabe löschen'}
+          onClick={() => void store({ del: [entry.id] }, `${entryName} gelöscht`)}>
+          {entryName} löschen
         </button>
       )}
       {rule && confirm === 'beenden' && (
-        <Confirm title="Fixkosten beenden?" action="Beenden" onClose={() => setConfirm(null)}
+        <Confirm title={`${fixName} beenden?`} action="Beenden" onClose={() => setConfirm(null)}
           text={`„${rule.name}“ zählt ab ${nameOf(month)} nicht mehr. Frühere Monate bleiben unverändert.`}
           onConfirm={() => {
             const ended = endBefore(rule, month);
-            void store(ended ? { put: [ended] } : { del: [rule.id] }, 'Fixkosten beendet');
+            void store(ended ? { put: [ended] } : { del: [rule.id] }, `${fixName} beendet`);
           }} />
       )}
       {rule && confirm === 'loeschen' && (
         <Confirm title="Komplett löschen?" action="Löschen" danger onClose={() => setConfirm(null)}
-          text={`„${rule.name}“ verschwindet auch aus allen vergangenen Monaten. Soll die Vergangenheit bleiben, wähle stattdessen „Beenden“.`}
-          onConfirm={() => void store({ del: [rule.id] }, 'Fixkosten gelöscht')} />
+          text={`„${rule.name}“ verschwindet auch aus allen vergangenen Monaten.${saving ? ' Der Stand des Topfs sinkt entsprechend.' : ''} Soll die Vergangenheit bleiben, wähle stattdessen „Beenden“.`}
+          onConfirm={() => void store({ del: [rule.id] }, `${fixName} gelöscht`)} />
       )}
     </Sheet>
   );

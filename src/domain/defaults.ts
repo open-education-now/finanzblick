@@ -19,7 +19,7 @@ type Row = [n: number, name: string, icon: string, preset: Preset, interval?: In
 
 // Vorrat für die Einrichtung. Die Nummer gehört für immer zu ihrer Kategorie:
 // nie ändern und nie neu vergeben. 6 (Yoga) und 8 (Wimpern) stammen aus der ersten
-// Fassung und stecken noch in vorhandenen Daten.
+// Fassung und stecken noch in vorhandenen Daten. 18 (Sparen) ist seit den Spartöpfen vergeben und frei zu lassen.
 const ROWS: Array<[group: string, rows: Row[]]> = [
   ['Wohnen', [
     [1, 'Miete', 'house', 'fix'],
@@ -35,7 +35,6 @@ const ROWS: Array<[group: string, rows: Row[]]> = [
     [15, 'Handy', 'phone', 'fix'],
     [16, 'Versicherungen', 'shield', 'fix', 1, 'Der Rhythmus lässt sich bei jeder Versicherung einzeln wählen.'],
     [17, 'Kredit', 'card', 'fix'],
-    [18, 'Sparen', 'piggy', 'fix', 1, 'Was du zur Seite legst, zählt als Ausgabe und fehlt bei „Noch übrig“.'],
   ]],
   ['Alltag', [
     [7, 'Lebensmittel', 'basket', 'variabel'],

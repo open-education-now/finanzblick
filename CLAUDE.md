@@ -36,9 +36,10 @@ Einmalig für die Bedientests: `npx playwright install chromium webkit`.
 - Ein Monat beginnt am eingestellten Tag (`settings.monthStart`, 1 bis 28). Für Auswertungen und Budgets immer `periodOf`, `periodStart`, `periodEnd` und `thisMonth` nutzen, nie `monthOf(today)`. Fassungen und Abweichungen einer Regel stehen an ihrem Monat, `shift` sagt, wie weit das Datum davon entfernt liegt. Vom Zeitraum zum Monat der Regel führt `dueMonth`. `Rule.monthStart` ist der Beginn, unter dem die Regel zuletzt geändert wurde. Ein Wechsel schreibt keine Regel um (außer dem mitgenommenen Zahltag), `App.tsx` rechnet alle beim Laden mit `fitRule` um. Budgets tragen den Tag, an dem sie festgelegt wurden (`budgetFor` rechnet ihn in den Zeitraum um).
 - Künftige Monate sind „geplant“ und zählen nicht zu den bisherigen Ausgaben.
 - Fehlt der Fälligkeitstag im Monat, gilt der letzte Tag.
-- Übrig = Einnahmen − Fixkosten des Monats − variable Ausgaben. Darf negativ sein.
+- Übrig = Einnahmen − Fixkosten des Monats − variable Ausgaben − Gespartes. Darf negativ sein.
+- Sparen ist weder Ausgabe noch Einnahme (`PostenKind` `sparen`). Ein Topf (`Pot`) speichert keinen Stand: Stand = `opening` + Raten und Einzahlungen bis heute − Entnahmen (`src/domain/savings.ts`). Raten sind Regeln, Einzahlungen und Entnahmen Einträge, beide mit `potId` und ohne Kategorie. `opening` ändert „Übrig“ nie.
 - Budgetrest = Budget des Monats − alle Ausgaben der Kategorie (auch offene Fixkosten), ohne Fixkosten mit ausgeschaltetem `inBudget` (`countsInBudget`). Kein Übertrag, kein Einfluss auf „Übrig“.
-- `tests/rechenbeispiel.test.ts` ist die verbindliche Referenz, für Budgets `tests/budget.test.ts`.
+- `tests/rechenbeispiel.test.ts` ist die verbindliche Referenz, für Budgets `tests/budget.test.ts`, fürs Sparen `tests/sparen.test.ts`.
 
 ## Nicht brechen
 

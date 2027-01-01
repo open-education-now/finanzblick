@@ -2,11 +2,13 @@
 
 - **Phase:** 4, Ausbau
 - **Veröffentlicht:** alles, zuletzt Budgets je Kategorie, Fixkosten-Schalter und einstellbarer Monatsbeginn (31.12.2026)
-- **In Arbeit:** nichts
-- **Nächster Schritt:** Probelauf auf dem Handy
+- **In Arbeit:** Spartöpfe statt der Kategorie „Sparen“, fertig gebaut, nur lokal, noch nicht veröffentlicht
+- **Nächster Schritt:** entscheiden, ob das Tagesgeldkonto mit Zinsen noch dazukommt, dann veröffentlichen
 
 ## Offen
 
+- Spartöpfe: Zinsen trägt man bisher über „Topf bearbeiten“, „Stand heute“ nach. Umbuchen zwischen Töpfen geht nur als Entnahme und Einzahlung.
+- Nach dem Veröffentlichen der Spartöpfe kann eine ältere App-Fassung neue Backups nicht mehr lesen. Sie sagt das und verlangt ein Update.
 - Farbschema, Einrichtung, Rundgang, Budgets und Monatsbeginn sind noch nicht auf einem echten Handy bestätigt.
 - Zusammenführen: Wurde eine Startkategorie nur umbenannt und das andere Gerät später eingerichtet, gilt wieder der Startname. Buchungen sind nicht betroffen.
 - Zusammenführen: Haben beide Geräte je eine eigene Kategorie mit gleichem Namen, stehen beide nebeneinander. Die App meldet es, umbenennen muss man selbst.

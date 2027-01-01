@@ -6,7 +6,7 @@ import { BackupError, createBackup, readBackup } from '../src/data/backup.ts';
 import { createRecoveryCode, normalizeRecoveryCode, PBKDF2_ITERATIONS } from '../src/data/crypto.ts';
 import { createCsv } from '../src/data/csv.ts';
 import { addSnapshot, AppDb } from '../src/data/db.ts';
-import { migrate } from '../src/data/migrations.ts';
+import { DATA_VERSION, migrate } from '../src/data/migrations.ts';
 import { Store } from '../src/data/store.ts';
 import {
   changePin, createVault, loadVault, renewRecoveryCode, resetPinWithCode, unlockWithPin, waitSeconds,
@@ -264,14 +264,23 @@ describe('Sicherungspunkte', () => {
   });
   it('entstehen vor einer Umwandlung der Daten', async () => {
     const { store } = await freshStore();
-    await store.upgradeData(2, { 1: (r) => r });
-    expect((await store.db.snapshots.toArray())[0]).toMatchObject({ reason: 'update', dataVersion: 1 });
-    expect((await store.db.meta.get('dataVersion'))?.value).toBe(2);
+    await store.upgradeData(DATA_VERSION + 1, { [DATA_VERSION]: (r) => r });
+    expect((await store.db.snapshots.toArray())[0]).toMatchObject({ reason: 'update', dataVersion: DATA_VERSION });
+    expect((await store.db.meta.get('dataVersion'))?.value).toBe(DATA_VERSION + 1);
+  });
+  it('Unlesbares sperrt bei einer Umwandlung niemanden aus und bleibt liegen', async () => {
+    const { store } = await freshStore();
+    const broken = { id: uuid(), iv: new Uint8Array(12), ct: new Uint8Array(40) };
+    await store.db.records.put(broken);
+    const count = await store.db.records.count();
+    await store.upgradeData(DATA_VERSION + 1, { [DATA_VERSION]: (r) => r.slice(1) });
+    expect(await store.db.records.count()).toBe(count - 1);
+    expect(await store.db.records.get(broken.id)).toEqual(broken);
   });
   it('bricht eine Umwandlung ohne Schaden ab', async () => {
     const { store } = await freshStore();
     const before = await store.db.records.toArray();
-    await expect(store.upgradeData(2, {})).rejects.toThrow();
+    await expect(store.upgradeData(DATA_VERSION + 1, {})).rejects.toThrow();
     expect(await store.db.records.toArray()).toEqual(before);
   });
   it('funktionieren im Upgrade der Datenbankstruktur, ohne Schlüssel', async () => {

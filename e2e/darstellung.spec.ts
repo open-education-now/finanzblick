@@ -24,7 +24,43 @@ async function layoutProblems(page: Page): Promise<string[]> {
   });
 }
 
-const PARTS: Array<[string, string[]]> = [['Reiter', ROUTES.slice(0, 5)], ['Berichte', ROUTES.slice(5, 9)], ['Einstellungen', ROUTES.slice(9)], ['Dialoge', []]];
+async function savings(page: Page, check: (where: string) => Promise<void>): Promise<void> {
+  await page.goto('./#/sparen');
+  await check('Sparen, leer');
+  const create = async (fields: Record<string, string>) => {
+    await page.getByRole('button', { name: 'Neuer Spartopf' }).click();
+    const form = page.getByRole('dialog', { name: 'Neuer Spartopf' });
+    for (const [label, value] of Object.entries(fields)) await form.getByLabel(label).fill(value);
+    return form;
+  };
+  const form = await create({ Name: 'Anschaffungen und Notgroschen für später', 'Ziel in Euro': '123.456,78', 'Bis wann': '2028-09-30', 'Schon gespart': '45.678,90' });
+  await expect(form.getByText(/brauchst du/)).toBeVisible();
+  await check('Neuer Spartopf');
+  await form.getByRole('button', { name: 'Speichern' }).click();
+  const more: Array<Record<string, string>> = [{ Name: 'Urlaub', 'Ziel in Euro': '1.500', 'Bis wann': '2027-08-31', 'Rate im Monat': '120' }, { Name: 'Notgroschen', 'Ziel in Euro': '500', 'Schon gespart': '500' }];
+  for (const fields of more) {
+    await (await create(fields)).getByRole('button', { name: 'Speichern' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+  }
+  await check('Sparen');
+  await page.getByRole('link', { name: /^Urlaub/ }).click();
+  await check('Spartopf');
+  for (const name of ['Einzahlen', 'Entnehmen', 'Topf bearbeiten', 'Topf auflösen', 'Topf löschen']) {
+    await page.getByRole('button', { name }).click();
+    await check(name);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+  }
+  await page.getByRole('button', { name: /^monatlich/ }).click();
+  await check('Sparrate bearbeiten');
+  await page.keyboard.press('Escape');
+  for (const route of ['uebersicht', 'fixkosten', 'berichte/monat/2027-03']) {
+    await page.goto(`./#/${route}`);
+    await check(`${route} mit Spartöpfen`);
+  }
+}
+
+const PARTS: Array<[string, string[]]> = [['Reiter', ROUTES.slice(0, 5)], ['Berichte', ROUTES.slice(5, 9)], ['Einstellungen', ROUTES.slice(9)], ['Dialoge', []], ['Sparen', []]];
 
 for (const scheme of ['light', 'dark'] as const) for (const [part, routes] of PARTS) {
   test(`${part} bei 360 und 430 px, ${scheme === 'dark' ? 'dunkel' : 'hell'} @nur-chromium`, async ({ page }) => {
@@ -44,6 +80,7 @@ for (const scheme of ['light', 'dark'] as const) for (const [part, routes] of PA
       await page.goto(`./#/${route}`);
       await check(route);
     }
+    if (part === 'Sparen') return savings(page, check);
     if (part !== 'Dialoge') return;
     await page.goto('./#/uebersicht');
     await check('Übersicht ohne Budgets');

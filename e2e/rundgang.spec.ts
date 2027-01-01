@@ -2,8 +2,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { setup, unlock } from './helpers.ts';
 
-const TITLES = ['Was noch übrig ist', 'Etwas eintragen', 'Fixkosten', 'Berichte', 'Einstellungen', 'Aussehen', 'Backup', 'Kategorien', 'PIN und Sperre'];
-const TARGETS = ['.kopf-wert', '.plus', '.leiste a[href="#/fixkosten"]', '.leiste a[href="#/berichte"]', '.kopf a[href="#/einstellungen"]', 'main > .block:first-child',
+const TITLES = ['Was noch übrig ist', 'Etwas eintragen', 'Sparen', 'Fixkosten', 'Berichte', 'Einstellungen', 'Aussehen', 'Backup', 'Kategorien', 'PIN und Sperre'];
+const TARGETS = ['.kopf-wert', '.plus', 'main .sparen-link', '.leiste a[href="#/fixkosten"]', '.leiste a[href="#/berichte"]', '.kopf a[href="#/einstellungen"]', 'main > .block:first-child',
   'main a[href="#/einstellungen/backup"]', 'main a[href="#/einstellungen/kategorien"]', 'main a[href="#/einstellungen/sicherheit"]'];
 const tour = (page: Page) => page.getByRole('dialog');
 const next = (page: Page) => tour(page).getByRole('button', { name: 'Weiter' }).click();

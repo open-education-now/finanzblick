@@ -95,3 +95,16 @@
 - **Ältere App-Fassungen** (vor dem Monatsbeginn) können ein Backup mit umgestelltem Beginn unter Umständen nicht lesen. Dann zuerst dort die App aktualisieren.
 - **Gehälter werden nach Zeiträumen zusammengeführt.** Jeder Zeitraum hat danach genau ein Gehalt.
 - **Die App prüft jeden Eintrag vor dem Speichern.** Was sie beim nächsten Start nicht lesen könnte, wird nicht geschrieben, die Eingabe bleibt offen.
+
+## Spartöpfe (01.01.2027)
+
+- **Töpfe ersetzen die Kategorie „Sparen“,** so gewünscht. Jeder Topf hat auf Wunsch ein Ziel, einen Termin und eine feste Rate. Einzahlen und Entnehmen geht jederzeit.
+- **Gespartes ist keine Ausgabe.** Es verringert „Noch übrig“, steht aber als eigene Zahl da und nicht in Fixkosten, Ausgaben, Kreisdiagramm oder Budgets. Eine Entnahme erhöht „Noch übrig“ wieder. Wer damit etwas bezahlt, trägt die Ausgabe wie gewohnt ein.
+- **Raten verhalten sich wie Fixkosten:** ab Monatsbeginn eingeplant, im Topf erst ab dem Fälligkeitstag. Ändern, Aussetzen und Beenden laufen über dasselbe Formular.
+- **Man trägt den Stand von heute ein, kein Startguthaben.** Die App merkt sich den Unterschied zu ihren eigenen Buchungen. So zählt nichts doppelt, und auch Zinsen lassen sich nachtragen, ohne „Noch übrig“ zu ändern.
+- **Entnahmen gehen höchstens bis zum niedrigsten Stand** zwischen dem gewählten Tag und heute, und nicht in der Zukunft. Ein negativer Stand nach dem Löschen einer Einzahlung wird gezeigt, nicht versteckt.
+- **Auflösen statt löschen:** Der Rest geht heute zurück, künftige Raten entfallen, die Vergangenheit bleibt. Löschen gibt es auch, mit Warnung.
+- **Umwandlung vorhandener Daten (Datenversion 2):** Raten mit eigenem Namen bekommen einen eigenen Topf, alles andere kommt in den Topf „Sparen“. Das gilt auch für eine selbst angelegte Kategorie mit genau diesem Namen. „Noch übrig“ bleibt in jedem Monat gleich, Fixkosten und Ausgaben sinken rückwirkend um das Gesparte. Ein Budget auf „Sparen“ entfällt. Vorher legt die App einen Sicherungspunkt an.
+- **Kennungen der Töpfe werden abgeleitet, nicht gewürfelt.** So entsteht beim Zusammenführen mit einem alten Backup kein zweiter Topf.
+- **Ein unlesbarer Datensatz bricht die Umwandlung nicht mehr ab.** Sonst käme man nach dem Update nicht mehr in die App. Er bleibt liegen und wird gemeldet.
+- **Kein sechster Reiter,** dafür ist auf kleinen Handys kein Platz. Der Weg führt über die Übersicht und die Fixkosten.

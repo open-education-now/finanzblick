@@ -107,7 +107,10 @@ export function Reports({ route }: { route: string[] }) {
           <a className="icon-knopf" href={`#/${shift(period, 1, monthStart)}`} aria-label="Vor"><ChevronRight size={22} /></a>
         </div>
         <HeadValue label={onlyIncome ? 'Einnahmen' : 'Ausgaben'} cents={onlyIncome ? f.income : f.expenses} planned={isFuture}
-          sub={!isFuture && plannedSum > 0 ? `Dazu geplant: ${formatEuro(plannedSum)}` : undefined} />
+          sub={[
+            !isFuture && plannedSum > 0 ? `Dazu geplant: ${formatEuro(plannedSum)}` : '',
+            f.saved > 0 ? `Gespart: ${formatEuro(f.saved)}` : f.saved < 0 ? `Aus Erspartem: ${formatEuro(-f.saved)}` : '',
+          ].filter(Boolean).join(' · ') || undefined} />
       </Head>
       <main className="inhalt">
         <div className="bericht-steuerung">
@@ -185,7 +188,7 @@ function MonthChart({ posten, from, to }: { posten: Posten[]; from: DateStr; to:
 function YearChart({ year, filter }: { year: number; filter: Filter }) {
   const { data, today } = useApp();
   const months = yearMonths(data, year, today, filter);
-  if (months.every((m) => m.posten.length === 0)) return null;
+  if (months.every((m) => m.posten.every((p) => p.kind === 'sparen'))) return null;
   const legend = slicesOf(months.flatMap((m) => m.posten), data.categories);
   const columns: Column[] = months.map((m) => ({
     key: m.month, tick: (MONTHS_SHORT[monthNumber(m.month) - 1] ?? '').slice(0, 1), name: formatMonth(m.month),
@@ -227,7 +230,8 @@ function Compare({ title, current, previous, missing, data }: {
   const rows = [
     { id: 'einnahmen', name: 'Einnahmen', now: now.income, before: before.income },
     { id: 'ausgaben', name: 'Ausgaben', now: now.expenses, before: before.expenses },
-  ].filter((r) => r.now > 0 || r.before > 0);
+    { id: 'gespart', name: 'Gespart', now: now.saved, before: before.saved },
+  ].filter((r) => r.now !== 0 || r.before !== 0);
   if (rows.length === 0) return null;
   return (
     <Section title={title}>

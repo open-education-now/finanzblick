@@ -21,6 +21,10 @@ export const STEPS: Step[] = [
     text: 'Tippe auf das Plus, sobald du etwas ausgegeben hast. Betrag und Kategorie genügen. Im Reiter „Einnahmen“ trägst du damit Einnahmen ein.',
   },
   {
+    page: 'uebersicht', target: 'main .sparen-link', title: 'Sparen',
+    text: 'Lege hier Spartöpfe an, zum Beispiel für den Urlaub. Mit Ziel, fester Rate oder einzelnen Einzahlungen.',
+  },
+  {
     page: 'fixkosten', target: '.leiste a[href="#/fixkosten"]', title: 'Fixkosten',
     text: 'Miete, Strom oder Verträge trägst du nur einmal ein. Danach zählen sie automatisch mit, sooft sie fällig sind.',
   },
@@ -113,20 +117,22 @@ export function Tour() {
     }
     const measure = () => setBox(boxAround(step.target));
     // Erst nach dem Zeichnen, weil die App beim Seitenwechsel selbst nach oben rollt.
-    const frame = requestAnimationFrame(() => {
+    const place = () => {
       const el = document.querySelector(step.target);
       const top = el?.closest('main') ? el.getBoundingClientRect().top + window.scrollY - 90 : 0;
       window.scrollTo(0, top);
       measure();
-    });
+    };
+    const frame = requestAnimationFrame(place);
     const observer = new ResizeObserver(measure);
     observer.observe(document.body);
-    window.addEventListener('resize', measure);
+    // Beim Drehen des Handys rutscht die Stelle sonst aus dem Bild.
+    window.addEventListener('resize', place);
     window.addEventListener('scroll', measure);
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
-      window.removeEventListener('resize', measure);
+      window.removeEventListener('resize', place);
       window.removeEventListener('scroll', measure);
     };
   }, [step, page]);

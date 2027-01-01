@@ -6,7 +6,7 @@ import type { AppData, DateStr, Entry, Kind, MonthStr, Rule } from '../domain/ty
 
 /** Was das Formular gerade bearbeitet. */
 export type EditorTarget =
-  | { mode: 'neu'; kind: Kind; fix?: boolean; date?: DateStr }
+  | { mode: 'neu'; kind: Kind; fix?: boolean; date?: DateStr; potId?: string }
   | { mode: 'entry'; entry: Entry }
   | { mode: 'rule'; rule: Rule; month: MonthStr }
   | { mode: 'gehalt'; month: MonthStr };

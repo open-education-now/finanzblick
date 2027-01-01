@@ -589,6 +589,13 @@ td:last-child { color: var(--text); }
 .budget-link { margin-top: 6px; border-top: 1px solid var(--linie); color: var(--text-leise); font-size: 15px; }
 .budget-kasten { display: grid; gap: 12px; margin-bottom: 14px; }
 .budget-kasten > .budget-text { padding: 12px 14px; border-radius: 14px; background: var(--grund); }
+/* Spartöpfe */
+a.budget-zeile, a.zeile { color: inherit; text-decoration: none; }
+.sparen-link.block { padding-block: 12px; }
+.kennzahlen.vier { grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.inhalt > .knopf-reihe { margin-bottom: 14px; }
+.topf-ausblick { margin-top: 10px; }
+.topf-vorschlag { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
 .budget-vergleich { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; padding: 12px 16px; border-radius: 14px; background: var(--akzent-zart); }
 .budget-vergleich dt { color: var(--text-leise); font-size: 14px; }
 .budget-vergleich dd { margin: 0; font-weight: 600; }

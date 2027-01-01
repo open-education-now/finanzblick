@@ -20,6 +20,7 @@ export function createCsv(data: AppData, today: DateStr): string {
   const start = monthStartOf(data);
   const end = periodEnd(periodOf(today, start), start);
   const names = new Map(data.categories.map((c) => [c.id, c.name]));
+  const pots = new Map(data.pots.map((p) => [p.id, p.name]));
   const rows = [
     ...postenBetween(data, dates[0] ?? today, end, today),
     ...postenBetween({ ...data, rules: [] }, end, '9999-12-31', today).filter((p) => p.date > end),
@@ -27,11 +28,11 @@ export function createCsv(data: AppData, today: DateStr): string {
 
   const lines = rows.map((p) => [
     formatNumeric(p.date),
-    p.kind === 'einnahme' ? 'Einnahme' : 'Ausgabe',
+    { einnahme: 'Einnahme', ausgabe: 'Ausgabe', sparen: p.amount < 0 ? 'Entnahme' : 'Sparen' }[p.kind],
     p.fix ? 'fix' : 'variabel',
-    csvText(p.kind === 'einnahme' ? (p.fix ? 'Gehalt' : 'Sonstiges') : (names.get(p.categoryId ?? '') ?? '')),
+    csvText(p.kind === 'sparen' ? (pots.get(p.potId ?? '') ?? '') : p.kind === 'einnahme' ? (p.fix ? 'Gehalt' : 'Sonstiges') : (names.get(p.categoryId ?? '') ?? '')),
     csvText(p.title),
-    csvAmount(p.amount, p.kind === 'ausgabe'),
+    csvAmount(Math.abs(p.amount), p.kind !== 'einnahme' && p.amount > 0),
     p.status,
   ].join(';'));
   return `\uFEFF${['Datum;Art;Fix/Variabel;Kategorie;Bezeichnung;Betrag;Status', ...lines].join('\r\n')}\r\n`;
