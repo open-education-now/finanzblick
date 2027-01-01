@@ -65,7 +65,7 @@ export function Bars({ label, hint, columns, lineName, legend }: Props) {
   const left = formatAxis(max).length * 7 + 10;
   const plot = HEIGHT - TOP - BOTTOM;
   const y = (v: Cent) => TOP + plot - (v / max) * plot;
-  const slot = (width - left) / columns.length;
+  const slot = Math.max(0, width - left) / columns.length;
   const barWidth = Math.min(24, Math.max(3, slot - (slot > 16 ? 8 : 2.5)));
   const center = (i: number) => left + slot * (i + 0.5);
   const shown = columns.find((c) => c.key === active);

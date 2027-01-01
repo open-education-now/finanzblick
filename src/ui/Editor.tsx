@@ -3,8 +3,8 @@ import type { Change } from '../data/store.ts';
 import { budgetFor, budgetState } from '../domain/budget.ts';
 import { CATEGORY_HINTS } from '../domain/defaults.ts';
 import {
-  addMonths, dateInMonth, firstDay, formatDate, formatMonth, isDate, monthIndex, monthOf, periodOf, periodStart,
-} from '../domain/dates.ts';
+  addMonths, dateInMonth, dayOf, firstDay, formatDate, formatMonth, isDate, monthIndex, monthOf, periodOf, periodStart,
+ } from '../domain/dates.ts';
 import { formatEuro, formatPlain, parseAmount } from '../domain/money.ts';
 import { postenOfMonth } from '../domain/posten.ts';
 import {
@@ -70,6 +70,8 @@ function initialDraft(target: Target, month: MonthStr, monthStart: number, today
   if (target.mode === 'neu') {
     return pendingDraft ?? {
       ...base, kind: target.kind, potId: target.potId, fix: target.fix ?? false, fixTouched: target.fix ?? false, date: target.date ?? today,
+      // Eine Sparrate beginnt heute. Rückwirkend stünde Geld im Topf, das niemand zurückgelegt hat.
+      ...(target.potId !== undefined && { start: today, dueDay: dayOf(today) }),
     };
   }
   if (target.mode === 'entry') {
@@ -472,6 +474,11 @@ function RuleActions({ rule, month, nameOf, isPlanned, onStore, onConfirm }: {
           <li key={m}>
             <span>nur {nameOf(m)}</span>
             {o.skipped ? <span>ausgesetzt</span> : <Amount cents={o.amount ?? 0} />}
+            {m !== month && (
+              <button type="button" className="text-knopf" aria-label={`Abweichung im ${nameOf(m)} entfernen`} onClick={() => void onStore({ put: [clearOverride(rule, m)] }, 'Abweichung entfernt')}>
+                Entfernen
+              </button>
+            )}
           </li>
         ))}
       </ul>

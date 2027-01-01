@@ -86,8 +86,10 @@ export function potState(data: AppData, pot: Pot, today: DateStr): PotState {
 
 /** Löst einen Topf auf: Der Rest geht zurück ins Budget, künftige Raten und Einzahlungen entfallen. Die Vergangenheit bleibt. */
 export function closePot(data: AppData, pot: Pot, today: DateStr, entry: Pick<Entry, 'id' | 'createdAt'>): { put: Rec[]; del: string[]; paid: Cent } {
-  const paid = Math.max(0, balanceOn(data, pot, today));
-  const put: Rec[] = [{ ...pot, closed: true }];
+  const balance = balanceOn(data, pot, today);
+  const paid = Math.max(0, balance);
+  // Ein negativer Stand ist ein Erfassungsfehler und wird berichtigt, nicht gebucht.
+  const put: Rec[] = [{ ...pot, closed: true, opening: pot.opening - Math.min(0, balance) }];
   const del = data.entries.filter((e) => e.potId === pot.id && e.date > today).map((e) => e.id);
   for (const rule of ratesOf(data, pot)) {
     const paidBefore = monthsAround(rule, rule.start, today).some((m) => (occurrence(rule, m)?.date ?? '9999') <= today);

@@ -69,6 +69,13 @@ describe('Referenz der Finanzfachkraft', () => {
   });
 });
 
+it('Auflösen setzt einen negativen Stand auf 0, ohne zu buchen', () => {
+  const p = pot({ opening: -2000 });
+  const closed = apply(data([], [], [p]), closePot(data([], [], [p]), p, '2027-03-20', { id: uuid(), createdAt: 2 }));
+  expect(balanceOn(closed, closed.pots[0]!, '2027-03-20')).toBe(0);
+  expect(closed.entries).toHaveLength(0);
+});
+
 describe('Entnahme', () => {
   it('geht höchstens bis zum niedrigsten Stand seit diesem Tag', () => {
     const p = pot({ opening: 10000 });

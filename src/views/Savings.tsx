@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { addDays, dayOf, formatDate, formatDay, isDate, monthOf, periodOf, yearOf, addMonths, dateInMonth } from '../domain/dates.ts';
 import { COLORS } from '../domain/defaults.ts';
 import { formatEuro, formatPlain, parseAmount, sum } from '../domain/money.ts';
-import { figures, postenOfMonth } from '../domain/posten.ts';
+import { figures, type Posten, postenOfMonth } from '../domain/posten.ts';
 import { dueMonth, hasEnded, INTERVAL_LABEL, nextDue, versionFor } from '../domain/rules.ts';
 import { balanceOn, closePot, monthlyNeeded, movements, potState, type PotState, ratesOf } from '../domain/savings.ts';
 import type { Cent, Pot, Rec, Rule } from '../domain/types.ts';
@@ -43,6 +43,7 @@ function outlook(s: PotState, today: string): string {
       const monthly = monthlyNeeded(gap, today, pot.until, dayOf(today));
       return monthly === null ? short : `${short} Das sind ${formatEuro(monthly)} im Monat.`;
     }
+    if (needed === null && active.length === 1) return `${short} Bis dahin wird keine Rate mehr fällig.`;
     return needed === null ? short : `${short} Mit ${formatEuro(needed)} je Rate klappt es.`;
   }
   return reachedOn ? `Ziel voraussichtlich am ${formatDate(reachedOn)} erreicht.` : '';
@@ -59,7 +60,7 @@ function Progress({ state }: { state: PotState }) {
 
 export function Savings({ potId }: { potId?: string }) {
   const { data, today, thisMonth } = useApp();
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(() => potDraft?.potId === null);
   const pot = data.pots.find((p) => p.id === potId);
   if (pot) return <PotPage key={pot.id} pot={pot} />;
 
@@ -70,7 +71,7 @@ export function Savings({ potId }: { potId?: string }) {
     <>
       <Head title="Sparen" back="#/uebersicht">
         <HeadValue label="Gespart" cents={sum(open.map((s) => s.balance))}
-          sub={saved < 0 ? `Diesen Monat ${formatEuro(-saved)} entnommen` : `Diesen Monat ${formatEuro(saved)} zurückgelegt`} />
+          sub={saved < 0 ? `Diesen Monat ${formatEuro(-saved)} entnommen` : `Diesen Monat ${formatEuro(saved)} fürs Sparen eingeplant`} />
       </Head>
       <main className="inhalt">
         {open.length === 0 && (
@@ -122,9 +123,21 @@ export function Savings({ potId }: { potId?: string }) {
 
 const SHOWN = 20;
 
+/** Jahreszahlen nur, wo sie nötig sind. */
+function ByYear({ posten }: { posten: Posten[] }) {
+  const { today } = useApp();
+  const years = [...new Set(posten.map((p) => yearOf(p.date)))];
+  return years.map((y) => (
+    <div key={y}>
+      {(years.length > 1 || y !== yearOf(today)) && <h3 className="zwischentitel">{y}</h3>}
+      <PostenList posten={posten.filter((p) => yearOf(p.date) === y)} showDate />
+    </div>
+  ));
+}
+
 function PotPage({ pot }: { pot: Pot }) {
   const { data, today, monthStart, thisMonth, edit, save } = useApp();
-  const [dialog, setDialog] = useState<'bearbeiten' | 'aufloesen' | 'loeschen' | null>(null);
+  const [dialog, setDialog] = useState<'bearbeiten' | 'aufloesen' | 'loeschen' | null>(() => (potDraft?.potId === pot.id ? 'bearbeiten' : null));
   const [all, setAll] = useState(false);
   const state = potState(data, pot, today);
   const rates = ratesOf(data, pot);
@@ -132,7 +145,6 @@ function PotPage({ pot }: { pot: Pot }) {
   const coming = data.entries.some((e) => e.potId === pot.id && e.date > today)
     ? movements(data, pot, '9999-12-31', today).filter((p) => !p.fix && p.date > today) : [];
   const shown = all ? list : list.slice(0, SHOWN);
-  const years = [...new Set(shown.map((p) => yearOf(p.date)))];
   const text = outlook(state, today);
 
   const rateRow = (rule: Rule) => {
@@ -186,15 +198,10 @@ function PotPage({ pot }: { pot: Pot }) {
             )}
           </Section>
         )}
-        {coming.length > 0 && <Section title="Geplant"><PostenList posten={coming} showDate /></Section>}
+        {coming.length > 0 && <Section title="Geplant"><ByYear posten={coming} /></Section>}
         <Section title="Bewegungen">
           {list.length === 0 && <p className="block-text">Noch keine Einzahlungen oder Entnahmen.</p>}
-          {years.map((y) => (
-            <div key={y}>
-              {(years.length > 1 || y !== yearOf(today)) && <h3 className="zwischentitel">{y}</h3>}
-              <PostenList posten={shown.filter((p) => yearOf(p.date) === y)} showDate />
-            </div>
-          ))}
+          <ByYear posten={shown} />
           {shown.length < list.length && <button type="button" className="text-knopf" onClick={() => setAll(true)}>Alle {list.length} anzeigen</button>}
           {pot.opening !== 0 && (
             <p className="fussnote">{pot.opening > 0 ? 'Dazu' : 'Abzüglich'} {formatEuro(Math.abs(pot.opening))} aus dem eingetragenen Stand.</p>
@@ -211,7 +218,7 @@ function PotPage({ pot }: { pot: Pot }) {
       {dialog === 'bearbeiten' && <PotEditor pot={pot} onClose={() => setDialog(null)} />}
       {dialog === 'aufloesen' && (
         <Confirm title="Topf auflösen?" action="Auflösen" onClose={() => setDialog(null)}
-          text={`${state.balance > 0 ? `${formatEuro(state.balance)} gehen heute zurück und erhöhen „Noch übrig“. ` : ''}Künftige Raten und Einzahlungen entfallen. Frühere Monate bleiben unverändert.`}
+          text={`${state.balance > 0 ? `${formatEuro(state.balance)} gehen heute zurück und erhöhen „Noch übrig“. ` : state.balance < 0 ? 'Der negative Stand wird auf 0 gesetzt. ' : ''}Künftige Raten und Einzahlungen entfallen. Frühere Monate bleiben unverändert.`}
           onConfirm={() => {
             const { put, del } = closePot(data, pot, today, { id: crypto.randomUUID(), createdAt: Date.now() });
             void save({ put, del }, 'Topf aufgelöst').then((ok) => { if (ok) setDialog(null); });
@@ -230,28 +237,46 @@ function PotPage({ pot }: { pot: Pot }) {
   );
 }
 
-function PotEditor({ pot, onClose }: { pot: Pot | null; onClose: () => void }) {
+interface PotDraft {
+  potId: string | null;
+  name: string;
+  goal: string;
+  until: string;
+  rate: string;
+  dueDay: number;
+  stand: string;
+  standTouched: boolean;
+  icon: string;
+  color: string;
+}
+
+/** Angefangene Eingabe. Bleibt im Arbeitsspeicher, falls die App zwischendurch sperrt. */
+let potDraft: PotDraft | null = null;
+
+function PotEditor({ pot, onClose: close }: { pot: Pot | null; onClose: () => void }) {
   const { data, today, save } = useApp();
   const balance = pot ? balanceOn(data, pot, today) : 0;
   const unusedColor = COLORS.find(([key]) => !data.pots.some((p) => p.color === key && !p.closed))?.[0] ?? 'gruen';
-  const [name, setName] = useState(pot?.name ?? '');
-  const [goal, setGoal] = useState(pot?.goal ? formatPlain(pot.goal) : '');
-  const [until, setUntil] = useState(pot?.until ?? '');
-  const [rate, setRate] = useState('');
-  const [dueDay, setDueDay] = useState(dayOf(today));
-  const [stand, setStand] = useState(pot ? formatPlain(balance) : '');
-  const [standTouched, setStandTouched] = useState(false);
-  const [icon, setIcon] = useState(pot?.icon ?? 'piggy');
-  const [color, setColor] = useState(pot?.color ?? unusedColor);
+  const [draft, setDraft] = useState<PotDraft>(() => (potDraft?.potId === (pot?.id ?? null) ? potDraft : {
+    potId: pot?.id ?? null, name: pot?.name ?? '', goal: pot?.goal ? formatPlain(pot.goal) : '', until: pot?.until ?? '',
+    rate: '', dueDay: dayOf(today), stand: pot ? formatPlain(balance) : '', standTouched: false,
+    icon: pot?.icon ?? 'piggy', color: pot?.color ?? unusedColor,
+  }));
+  const { name, goal, until, rate, dueDay, stand, standTouched, icon, color } = draft;
   const [errors, setErrors] = useState<Partial<Record<'name' | 'goal' | 'until' | 'rate' | 'stand' | 'save', string>>>({});
   const [busy, setBusy] = useState(false);
 
-  const change = <T,>(set: (v: T) => void) => (v: T) => {
-    set(v);
+  const update = (patch: Partial<PotDraft>) => {
+    potDraft = { ...draft, ...patch };
+    setDraft(potDraft);
     setErrors({});
   };
+  const onClose = () => {
+    potDraft = null;
+    close();
+  };
   const goalCents = parseAmount(goal);
-  const standCents = pot && !standTouched ? balance : stand.trim() ? parseAmount(stand) : 0;
+  const standCents = pot && !standTouched ? balance : stand.trim() || pot ? parseAmount(stand) : 0;
   const needed = !pot && goalCents && standCents !== null && isDate(until) ? monthlyNeeded(goalCents - standCents, today, until, dueDay) : null;
 
   const submit = async () => {
@@ -267,7 +292,7 @@ function PotEditor({ pot, onClose }: { pot: Pot | null; onClose: () => void }) {
     else if (until && !goal.trim()) problems.goal = 'Zu einem Termin gehört ein Zielbetrag.';
     else if (until && until !== pot?.until && until <= today) problems.until = 'Der Termin muss in der Zukunft liegen.';
     if (rateCents === null || (rate.trim() && rateCents === 0)) problems.rate = wrong;
-    if (standCents === null) problems.stand = wrong;
+    if (standCents === null) problems.stand = stand.trim() ? wrong : 'Bitte gib den Stand ein. Ist der Topf leer, trage 0 ein.';
     setErrors(problems);
     if (Object.keys(problems).length > 0 || standCents === null || rateCents === null || busy) return;
 
@@ -300,29 +325,29 @@ function PotEditor({ pot, onClose }: { pot: Pot | null; onClose: () => void }) {
       footer={<>{errors.save && <p className="fehler" role="alert">{errors.save}</p>}<button type="submit" form="topf" className="knopf breit" disabled={busy}>Speichern</button></>}>
       <form id="topf" noValidate autoComplete="off" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <Field label="Name" error={errors.name}>
-          {(id, by) => <input id={id} aria-describedby={by} data-autofocus maxLength={40} placeholder="z. B. Urlaub" value={name} onChange={(e) => change(setName)(e.target.value)} />}
+          {(id, by) => <input id={id} aria-describedby={by} data-autofocus maxLength={40} placeholder="z. B. Urlaub" value={name} onChange={(e) => update({ name: e.target.value })} />}
         </Field>
         <div className="feld-paar">
           <Field label="Ziel in Euro (optional)" error={errors.goal}>
-            {(id, by) => <input id={id} aria-describedby={by} inputMode="decimal" maxLength={15} value={goal} onChange={(e) => change(setGoal)(e.target.value)} />}
+            {(id, by) => <input id={id} aria-describedby={by} inputMode="decimal" maxLength={15} value={goal} onChange={(e) => update({ goal: e.target.value })} />}
           </Field>
           <Field label="Bis wann (optional)" error={errors.until}>
-            {(id, by) => <input id={id} aria-describedby={by} type="date" value={until} onChange={(e) => change(setUntil)(e.target.value)} />}
+            {(id, by) => <input id={id} aria-describedby={by} type="date" value={until} onChange={(e) => update({ until: e.target.value })} />}
           </Field>
         </div>
         <Field label={pot ? 'Stand heute in Euro' : 'Schon gespart in Euro (optional)'} error={errors.stand}
           hint={pot ? 'Hier berichtigst du den Stand, zum Beispiel nach Zinsen. „Noch übrig“ ändert sich dadurch nicht.' : '„Noch übrig“ ändert sich dadurch nicht.'}>
-          {(id, by) => <input id={id} aria-describedby={by} inputMode="decimal" maxLength={15} value={stand} onChange={(e) => { setStandTouched(true); change(setStand)(e.target.value); }} />}
+          {(id, by) => <input id={id} aria-describedby={by} inputMode="decimal" maxLength={15} value={stand} onChange={(e) => update({ stand: e.target.value, standTouched: true })} />}
         </Field>
         {!pot && (
           <>
             <div className="feld-paar">
               <Field label="Rate im Monat (optional)" error={errors.rate}>
-                {(id, by) => <input id={id} aria-describedby={by} inputMode="decimal" maxLength={15} value={rate} onChange={(e) => change(setRate)(e.target.value)} />}
+                {(id, by) => <input id={id} aria-describedby={by} inputMode="decimal" maxLength={15} value={rate} onChange={(e) => update({ rate: e.target.value })} />}
               </Field>
               <Field label="Fälligkeitstag">
                 {(id) => (
-                  <select id={id} value={dueDay} onChange={(e) => change(setDueDay)(Number(e.target.value))}>
+                  <select id={id} value={dueDay} onChange={(e) => update({ dueDay: Number(e.target.value) })}>
                     {Array.from({ length: 31 }, (_, i) => <option key={i} value={i + 1}>{i + 1}. des Monats</option>)}
                   </select>
                 )}
@@ -331,7 +356,7 @@ function PotEditor({ pot, onClose }: { pot: Pot | null; onClose: () => void }) {
             {needed !== null && (
               <p className="feld-hinweis topf-vorschlag">
                 <span>Bis {formatDay(until)} {yearOf(until)} brauchst du {formatEuro(needed)} im Monat.</span>
-                <button type="button" className="text-knopf" onClick={() => change(setRate)(formatPlain(needed))}>Übernehmen</button>
+                <button type="button" className="text-knopf" onClick={() => update({ rate: formatPlain(needed) })}>Übernehmen</button>
               </p>
             )}
           </>
@@ -339,13 +364,13 @@ function PotEditor({ pot, onClose }: { pot: Pot | null; onClose: () => void }) {
         <h3 className="zwischentitel">Farbe</h3>
         <div className="farben" role="group" aria-label="Farbe">
           {COLORS.map(([key, label]) => (
-            <button key={key} type="button" aria-label={label} aria-pressed={key === color} onClick={() => setColor(key)}><span className="farbfeld" data-farbe={key} /></button>
+            <button key={key} type="button" aria-label={label} aria-pressed={key === color} onClick={() => update({ color: key })}><span className="farbfeld" data-farbe={key} /></button>
           ))}
         </div>
         <h3 className="zwischentitel">Symbol</h3>
         <div className="symbole" role="group" aria-label="Symbol">
           {Object.entries(CATEGORY_ICONS).map(([key, [, label]]) => (
-            <button key={key} type="button" aria-label={label} aria-pressed={key === icon} onClick={() => setIcon(key)}><CategoryIcon icon={key} color={key === icon ? color : 'grau'} /></button>
+            <button key={key} type="button" aria-label={label} aria-pressed={key === icon} onClick={() => update({ icon: key })}><CategoryIcon icon={key} color={key === icon ? color : 'grau'} /></button>
           ))}
         </div>
       </form>

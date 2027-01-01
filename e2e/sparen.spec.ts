@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addExpense, euro, goTo, setup } from './helpers.ts';
+import { addExpense, euro, goTo, setup, unlock } from './helpers.ts';
 
 const left = (page: import('@playwright/test').Page) => page.locator('.kopf-zahl');
 
@@ -89,4 +89,44 @@ test('Sparrate ändern und Stand berichtigen', async ({ page }) => {
   await goTo(page, 'Übersicht');
   await expect(left(page)).toHaveText(euro('1.850,00'));
   await expect(page.getByRole('link', { name: /1 Spartopf/ })).toContainText('512,34');
+});
+
+test('Nachträgliche Rate bucht nichts rückwirkend, leerer Stand wird abgelehnt, Sperre behält die Eingabe', async ({ page }) => {
+  await setup(page, { salary: '1000', start: { year: 2027, month: 3 } });
+  await page.goto('#/sparen');
+  await page.getByRole('button', { name: 'Neuer Spartopf' }).click();
+  await page.getByLabel('Name').fill('Auto');
+  await page.getByLabel('Schon gespart').fill('100');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.clock.setFixedTime(new Date('2027-03-21T10:30:00+01:00'));
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await unlock(page);
+  await expect(page.getByLabel('Name')).toHaveValue('Auto');
+  await expect(page.getByLabel('Schon gespart')).toHaveValue('100');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+
+  await page.getByRole('link', { name: /Auto/ }).click();
+  await page.getByRole('button', { name: 'Rate festlegen' }).click();
+  const rate = page.getByRole('dialog', { name: 'Neue Sparrate' });
+  await rate.getByLabel('Betrag in Euro').fill('30');
+  await rate.getByLabel('Fälligkeitstag').selectOption('1');
+  await expect(rate.getByText('Nächste Fälligkeit: 1. April 2027')).toBeVisible();
+  await rate.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByText('Nächstes Mal am 1. April 2027')).toBeVisible();
+  await expect(left(page)).toHaveText(euro('100,00'));
+
+  await page.getByRole('button', { name: 'Topf bearbeiten' }).click();
+  await page.getByLabel('Stand heute').fill('');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByText('Bitte gib den Stand ein.')).toBeVisible();
+  await page.getByRole('button', { name: 'Schließen' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await goTo(page, 'Übersicht');
+  await expect(left(page)).toHaveText(euro('1.000,00'));
 });

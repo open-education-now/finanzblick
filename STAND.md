@@ -7,6 +7,7 @@
 
 ## Offen
 
+- Eine angefangene Änderung an einer Sparrate oder an Fixkosten geht bei der Sperre verloren, neue Einträge und Töpfe nicht.
 - Spartöpfe: Zinsen trägt man bisher über „Topf bearbeiten“, „Stand heute“ nach. Umbuchen zwischen Töpfen geht nur als Entnahme und Einzahlung.
 - Nach dem Veröffentlichen der Spartöpfe kann eine ältere App-Fassung neue Backups nicht mehr lesen. Sie sagt das und verlangt ein Update.
 - Farbschema, Einrichtung, Rundgang, Budgets und Monatsbeginn sind noch nicht auf einem echten Handy bestätigt.
